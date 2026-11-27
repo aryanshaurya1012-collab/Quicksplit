@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
-import { Users, Minus, Plus, UserPlus, Check, X, Sparkles, HeartHandshake } from "lucide-react";
-import { AVATAR_COLORS, GROUP_ARCHETYPES } from "../constants";
+import { Users, Minus, Plus, UserPlus, Check, X, Sparkles } from "lucide-react";
+import { AVATAR_COLORS } from "../constants";
 
 export default function GroupManager({
   friends,
@@ -12,39 +12,10 @@ export default function GroupManager({
   playTick,
   playBlipDown
 }) {
-  const [selectedArchetype, setSelectedArchetype] = useState("friends");
   const [showAddFriend, setShowAddFriend] = useState(false);
   const [newFriendName, setNewFriendName] = useState("");
   const [editingFriendId, setEditingFriendId] = useState(null);
   const addFriendInputRef = useRef(null);
-
-  const activeArch = GROUP_ARCHETYPES.find((a) => a.id === selectedArchetype) || GROUP_ARCHETYPES[0];
-
-  // Switch party type and re-label members dynamically
-  const handleApplyArchetype = (archId) => {
-    playTick();
-    const archetype = GROUP_ARCHETYPES.find((a) => a.id === archId) || GROUP_ARCHETYPES[0];
-    setSelectedArchetype(archId);
-
-    let updatedFriends = [];
-    if (archId === "date" && friends.length !== 2) {
-      updatedFriends = [
-        { id: friends[0]?.id || "p1", name: "You", color: AVATAR_COLORS[0], paid: true },
-        { id: friends[1]?.id || "p2", name: "Date", color: AVATAR_COLORS[1], paid: false }
-      ];
-    } else {
-      updatedFriends = friends.map((f, i) => {
-        const archetypeDefaultName = archetype.names[i] || `${archetype.prefix} ${i + 1}`;
-        return {
-          ...f,
-          name: archetypeDefaultName
-        };
-      });
-    }
-
-    setFriends(updatedFriends);
-    showToast(`Party type: ${archetype.label} ${archetype.icon}`);
-  };
 
   // Set group count via stepper / presets
   const handleSetPeopleCount = (count) => {
@@ -56,10 +27,9 @@ export default function GroupManager({
       const newFriends = [...friends];
       for (let i = friends.length; i < target; i++) {
         const color = AVATAR_COLORS[i % AVATAR_COLORS.length];
-        const defaultName = activeArch.names[i] || `${activeArch.prefix} ${i + 1}`;
         newFriends.push({
           id: `p_${Date.now()}_${i}`,
-          name: defaultName,
+          name: `Person ${i + 1}`,
           color,
           paid: false
         });
@@ -73,8 +43,7 @@ export default function GroupManager({
   // Add individual friend by custom name
   const handleAddCustomFriend = (e) => {
     e.preventDefault();
-    const defaultName = activeArch.names[friends.length] || `${activeArch.prefix} ${friends.length + 1}`;
-    const name = newFriendName.trim() || defaultName;
+    const name = newFriendName.trim() || `Person ${friends.length + 1}`;
     if (friends.length >= 20) {
       showToast("Maximum 20 people allowed");
       return;
@@ -171,36 +140,6 @@ export default function GroupManager({
         </div>
       </div>
 
-      {/* Party Archetypes Bar */}
-      <div className="mb-4 p-2.5 rounded-lg bg-[#f5f2eb] dark:bg-[#101216] border-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard-sm">
-        <div className="flex items-center justify-between text-[10px] font-mono font-bold uppercase tracking-wider text-[#756f68] mb-1.5">
-          <span>Party Archetype:</span>
-          <span className="text-[#e05332] dark:text-[#f97316]">
-            {activeArch.icon} {activeArch.label}
-          </span>
-        </div>
-        <div className="flex items-center flex-wrap gap-1">
-          {GROUP_ARCHETYPES.map((arch) => {
-            const isActive = selectedArchetype === arch.id;
-            return (
-              <button
-                key={arch.id}
-                type="button"
-                onClick={() => handleApplyArchetype(arch.id)}
-                className={`px-2 py-0.5 text-[11px] font-mono font-bold rounded-md border transition-all cursor-pointer flex items-center gap-1 active:translate-x-0.5 active:translate-y-0.5 ${
-                  isActive
-                    ? "bg-[#1c1917] text-white dark:bg-[#f5f2eb] dark:text-[#1c1917] border-[#1c1917] dark:border-[#f5f2eb] shadow-hard-sm"
-                    : "bg-white dark:bg-[#1a1c22] border-[#ded8cb] dark:border-[#2e323b] text-[#756f68] hover:text-[#1c1917] dark:hover:text-white"
-                }`}
-              >
-                <span>{arch.icon}</span>
-                <span>{arch.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Quick Group Presets & Add Friend Toggle */}
       <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
         <div className="flex items-center flex-wrap gap-1.5">
@@ -237,18 +176,18 @@ export default function GroupManager({
 
       {/* Inline Add Person Form */}
       {showAddFriend && (
-        <form onSubmit={handleAddCustomFriend} className="flex gap-2 mb-4 p-2.5 rounded-xl bg-[#f5f2eb] dark:bg-[#101216] border-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard-sm animate-fade-in">
+        <form onSubmit={handleAddCustomFriend} className="flex gap-2 mb-4 p-2.5 rounded-xl bg-[#f5f2eb] dark:bg-white/5 border border-[#e3ded4] dark:border-white/10 animate-fade-in">
           <input
             ref={addFriendInputRef}
             type="text"
-            placeholder={`Member name (e.g. ${activeArch.prefix} ${friends.length + 1})`}
+            placeholder="Friend name (e.g. Maya)"
             value={newFriendName}
             onChange={(e) => setNewFriendName(e.target.value)}
-            className="flex-1 px-3 py-1.5 text-xs font-mono rounded-lg border-2 border-[#1c1917] dark:border-[#2e323b] bg-white dark:bg-[#181a20] focus:outline-none focus:border-[#e05332]"
+            className="flex-1 px-3 py-1.5 text-xs font-mono rounded-lg border border-[#e3ded4] dark:border-white/10 bg-white dark:bg-[#181a20] focus:outline-none focus:border-[#e05332]"
           />
           <button
             type="submit"
-            className="px-3.5 py-1.5 rounded-lg bg-[#e05332] hover:bg-[#c84324] text-white text-xs font-mono font-bold cursor-pointer transition-colors shadow-hard-sm active:translate-x-0.5 active:translate-y-0.5"
+            className="px-3.5 py-1.5 rounded-lg bg-[#e05332] hover:bg-[#c84324] text-white text-xs font-mono font-bold cursor-pointer transition-colors shadow-xs"
           >
             Add
           </button>

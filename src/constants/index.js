@@ -26,59 +26,12 @@ export const QUICK_ADD_AMOUNTS = {
   AED: [20, 50, 100, 200]
 };
 
-// Group Archetypes for diverse party dynamics
-export const GROUP_ARCHETYPES = [
-  {
-    id: "friends",
-    label: "Friends",
-    icon: "👥",
-    prefix: "Friend",
-    names: ["Friend 1", "Friend 2", "Friend 3", "Friend 4", "Friend 5", "Friend 6", "Friend 7", "Friend 8"]
-  },
-  {
-    id: "family",
-    label: "Family",
-    icon: "🏠",
-    prefix: "Family",
-    names: ["Mom", "Dad", "Sibling 1", "Sibling 2", "Grandparent", "Aunt", "Uncle", "Cousin"]
-  },
-  {
-    id: "date",
-    label: "Date Night",
-    icon: "🥂",
-    prefix: "Partner",
-    names: ["You", "Date"]
-  },
-  {
-    id: "colleagues",
-    label: "Colleagues",
-    icon: "💼",
-    prefix: "Colleague",
-    names: ["Colleague 1", "Colleague 2", "Colleague 3", "Colleague 4", "Lead", "Manager", "Designer", "Engineer"]
-  },
-  {
-    id: "strangers",
-    label: "Strangers",
-    icon: "🎲",
-    prefix: "Person",
-    names: ["Person 1", "Person 2", "Person 3", "Person 4", "Person 5", "Person 6", "Person 7", "Person 8"]
-  },
-  {
-    id: "roommates",
-    label: "Flatmates",
-    icon: "🛋️",
-    prefix: "Roomie",
-    names: ["Roomie 1", "Roomie 2", "Roomie 3", "Roomie 4", "Roomie 5", "Roomie 6", "Roomie 7", "Roomie 8"]
-  }
-];
-
 // Craft Studio Palette: Terracotta, Forest Teal, Warm Ochre, Cobalt Ink
-// Neutral default names (no personal data)
 export const DEFAULT_FRIENDS = [
-  { id: "p1", name: "Friend 1", color: "#e05332", paid: true },
-  { id: "p2", name: "Friend 2", color: "#0d9488", paid: false },
-  { id: "p3", name: "Friend 3", color: "#d97706", paid: false },
-  { id: "p4", name: "Friend 4", color: "#2563eb", paid: false }
+  { id: "p1", name: "You", color: "#e05332", paid: true },
+  { id: "p2", name: "Aryan", color: "#0d9488", paid: false },
+  { id: "p3", name: "Rakesh", color: "#d97706", paid: false },
+  { id: "p4", name: "Priya", color: "#2563eb", paid: false }
 ];
 
 export const AVATAR_COLORS = [
