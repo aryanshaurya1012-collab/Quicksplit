@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { AVATAR_COLORS, DEFAULT_CURRENCY } from "../constants/index.js";
 import { readJsonStorage, writeJsonStorage, readStorage, writeStorage } from "../utils/storage.js";
 import { createDemoTripTab, mergeBillIntoTab } from "../utils/tabs.js";
+import { getMemberUpiId, saveMemberUpiId } from "../utils/upi.js";
 
 const TABS_STORAGE_KEY = "quicksplit-tabs";
 const ACTIVE_TAB_STORAGE_KEY = "quicksplit-active-tab";
@@ -39,12 +40,15 @@ export function useTabs() {
 
   const createTab = useCallback(({ name, category = "Travel", currency = DEFAULT_CURRENCY, members = [] }) => {
     const cleanMembers = (members.length > 0 ? members : [{ name: "Member 1" }, { name: "Member 2" }]).map(
-      (m, idx) => ({
-        id: m.id || `m_${Date.now()}_${idx}`,
-        name: String(m.name || `Member ${idx + 1}`).trim() || `Member ${idx + 1}`,
-        color: m.color || AVATAR_COLORS[idx % AVATAR_COLORS.length],
-        upiId: m.upiId || ""
-      })
+      (m, idx) => {
+        const cleanName = String(m.name || `Member ${idx + 1}`).trim() || `Member ${idx + 1}`;
+        return {
+          id: m.id || `m_${Date.now()}_${idx}`,
+          name: cleanName,
+          color: m.color || AVATAR_COLORS[idx % AVATAR_COLORS.length],
+          upiId: m.upiId || getMemberUpiId(cleanName) || ""
+        };
+      }
     );
 
     const newTab = {
@@ -87,9 +91,27 @@ export function useTabs() {
         const nextMember = {
           id: `m_${Date.now()}`,
           name: clean,
-          color: AVATAR_COLORS[t.members.length % AVATAR_COLORS.length]
+          color: AVATAR_COLORS[t.members.length % AVATAR_COLORS.length],
+          upiId: getMemberUpiId(clean) || ""
         };
         return { ...t, members: [...t.members, nextMember] };
+      })
+    );
+  }, []);
+
+  const updateMemberUpiId = useCallback((tabId, memberId, upiId) => {
+    const cleanVpa = String(upiId || "").trim();
+    setTabs((prev) =>
+      prev.map((t) => {
+        if (t.id !== tabId) return t;
+        return {
+          ...t,
+          members: (t.members || []).map((m) => {
+            if (m.id !== memberId) return m;
+            saveMemberUpiId(m.name, cleanVpa);
+            return { ...m, upiId: cleanVpa };
+          })
+        };
       })
     );
   }, []);
@@ -163,6 +185,7 @@ export function useTabs() {
     loadDemoTab,
     deleteTab,
     addMemberToTab,
+    updateMemberUpiId,
     addBillToTab,
     removeBillFromTab,
     recordPayment,

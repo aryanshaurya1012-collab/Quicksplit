@@ -30,7 +30,7 @@ Unlike generic AI-generated landing pages or standard card templates with soft p
   - Physical thermal check slip with authentic dot-matrix register markings (`REG #04`, `TIME`, `TABLE 07`).
   - **Geometric jagged tear-off bottom edge (`receipt-tear-bottom`)** and stylized barcode graphic.
   - Monospace accounting breakdown with dot leaders and member share status.
-  - **Action Deck**: 1-click **Copy for WhatsApp** (with celebratory confetti), **Share Web Link**, **Download Slip (PNG Image)**, **CSV Sheet Export**, **Print / Save as PDF**, and **UPI Instant QR Code Generator**.
+  - **Action Deck**: 1-click **Copy for WhatsApp** (with celebratory confetti), **Table-Side Share Sheet & QR**, **Download Slip (PNG Image)**, **CSV Sheet Export**, **Print / Save as PDF**, and **UPI Instant QR Code Generator**.
 
 ---
 
@@ -38,6 +38,7 @@ Unlike generic AI-generated landing pages or standard card templates with soft p
 - **Multi-Payer Contributions**: Accurately records who paid what upfront on card or cash.
 - **Net Balance Audit**: Real-time auditing of Creditors (`+$45.00` to receive) vs Debtors (`-$30.00` to pay).
 - **Greedy Debt Minimization Algorithm**: Calculates the absolute minimum number of peer-to-peer bank transfers needed to square everyone up.
+- **Per-Transfer UPI QR & WhatsApp Nudge**: Each minimized transfer (`From ➔ To`) includes direct **QR / Pay** (pre-filled with that creditor's saved UPI ID from the local `quicksplit-upi-directory` + mobile `upi://pay` app link) and 1-tap **Nudge** copy buttons.
 - **1-Click Chat Plan Copy**: Formatted plain-text summary ready to paste directly into group WhatsApp or Slack channels.
 
 ---
@@ -56,15 +57,21 @@ Unlike generic AI-generated landing pages or standard card templates with soft p
 
 ---
 
-### 5. 🔗 Zero-Backend Deep-Link State Sharing (`#share=...`)
-- Encodes the complete session state (dishes, friends, bill, tip, tax, discount) into a compact base64 URL hash.
-- Anyone opening the link on their phone or desktop sees the exact calculated bill instantly — zero database, zero server tracking, zero login required.
+### 5. 🔗 Table-Side Share Sheet & Deep-Link State Sharing (`#share=` & `#tab=`)
+- Encodes complete single-check sessions (`#share=...`) or full Multi-Bill Trip Tabs (`#tab=...`) into compressed deflate-raw / URL-safe Base64 URLs.
+- Opens a **Table-Side Share Sheet** with an offline Scan-to-Join QR code (plus automatic density warnings for extra-large multi-bill tabs), **Copy Link**, **Copy Text Summary**, and **Native Web Share** — zero database, zero server tracking, zero login required.
 
 ---
 
-### 6. 📋 Smart Receipt Text Parser
-- Paste raw bill text from SMS messages, Swiggy, Zomato, Uber Eats, or paper check transcriptions.
-- Automatically extracts dish names, quantities (e.g. `2x IPA Beer`), and prices directly into the itemized split.
+### 6. 📸 On-Device Receipt Photo Scanner (OCR) & Smart Paste
+- Paste raw bill text from SMS/Swiggy/Zomato/Uber Eats **or** drop/snap/paste a thermal receipt photo right inside the browser.
+- Runs `tesseract.js` lazily on-device with client-side Canvas contrast enhancement (**High-Contrast Thermal Mode**), detects multi-column quantities, delivery/packaging fees, split `CGST`/`SGST`/`GST`, and discounts, and reconciles parsed items against the printed Grand Total.
+
+---
+
+### 7. 📱 Installable Offline-First PWA
+- Configured with `vite-plugin-pwa` (Workbox `generateSW`) to precache app bundles, SVG icons, and Google Fonts (`CacheFirst`) for identical rendering offline.
+- Exposes an **Install App** trigger (`beforeinstallprompt`) and live `OFFLINE READY` / `OFFLINE MODE` status badges.
 
 ---
 
@@ -100,15 +107,17 @@ Quicksplit/
 │   │   ├── HistoryView.jsx             # Local archives ledger with search & 1-click restore
 │   │   ├── TabsView.jsx                # Multi-bill Trip & Flatmate Tabs running ledger
 │   │   ├── TabPickerPopover.jsx        # Save-to-Tab selector & inline tab creator popover
-│   │   ├── SettlementModal.jsx         # Quick settlement dialog
-│   │   ├── SmartPasteModal.jsx         # Smart receipt bill text parser modal
+│   │   ├── SettlementModal.jsx         # Quick settlement dialog with per-transfer QR & Nudge
+│   │   ├── ShareSheetModal.jsx         # Table-side offline QR, Copy Link & Native Share modal
+│   │   ├── SmartPasteModal.jsx         # Dual-mode Receipt Scanner (On-Device OCR) & Smart Paste modal
 │   │   ├── SampleReceiptsModal.jsx     # Preset dining scenarios loader modal
 │   │   ├── HelpModal.jsx               # Keyboard shortcuts, math rules & documentation modal
-│   │   ├── UpiModal.jsx                # 100% offline QR generator with UPI deep links
-│   │   ├── Footer.jsx                  # Shortcuts pill & offline privacy notice
+│   │   ├── UpiModal.jsx                # 100% offline UPI QR generator, directory & WhatsApp nudge
+│   │   ├── Footer.jsx                  # Shortcuts pill, PWA offline badge & privacy notice
 │   │   └── BackToTop.jsx               # Floating scroll-to-top button
 │   ├── hooks/                  # Custom React hooks
 │   │   ├── useAudioHaptics.js          # Musical synthesizer chimes & click haptics
+│   │   ├── usePwaInstall.js            # PWA install prompt, offline status & SW lifecycle hook
 │   │   ├── useSplitKeyboardShortcuts.js# Global workspace keyboard shortcut listener
 │   │   ├── useTabs.js                  # LocalStorage multi-bill trip/flatmate tabs manager
 │   │   └── useTheme.js                 # High-contrast dark/light synchronization
@@ -118,7 +127,10 @@ Quicksplit/
 │   │   ├── math.js                     # Equal and itemized math with largest-remainder cent reconciliation
 │   │   ├── settlement.js               # Payer balance builder & multi-payer debt minimization algorithm
 │   │   ├── tabs.js                     # Multi-bill tab aggregation, WhatsApp & CSV exporters
-│   │   ├── parser.js                   # Smart receipt parser (`parseReceiptDetails` & `parseReceiptText`)
+│   │   ├── upi.js                      # Per-member UPI directory, URI builder & nudge formatter
+│   │   ├── ocrPreprocess.js            # Offscreen Canvas grayscale & contrast thermal receipt preprocessor
+│   │   ├── ocr.js                      # Lazy-loaded on-device Tesseract.js worker manager
+│   │   ├── parser.js                   # OCR-hardened receipt parser & Grand Total reconciliation
 │   │   ├── receipt.js                  # Monospace receipt summary & settlement plan formatter
 │   │   ├── csv.js                      # RFC-4180 Blob spreadsheet exporter
 │   │   ├── storage.js                  # Safe localStorage persistence & history entry helpers
@@ -155,7 +167,7 @@ Quicksplit/
 Run the automated test suite and high-throughput benchmark:
 
 ```bash
-# Run mathematical verification suite (29 tests)
+# Run automated verification suite (89 tests)
 npm test
 
 # Run sub-millisecond calculation benchmark

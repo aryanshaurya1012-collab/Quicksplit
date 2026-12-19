@@ -1,7 +1,15 @@
 import React from "react";
-import { ExternalLink, ShieldCheck, HelpCircle } from "lucide-react";
+import { ExternalLink, ShieldCheck, HelpCircle, WifiOff, Download } from "lucide-react";
 
-export default function Footer({ onSelectTab, onOpenHelp, playTick }) {
+export default function Footer({
+  onSelectTab,
+  onOpenHelp,
+  isOffline = false,
+  offlineReady = false,
+  canInstall = false,
+  onInstallApp,
+  playTick
+}) {
   return (
     <footer className="mt-16 border-t border-[#e3ded4] dark:border-white/10 py-8 bg-[#ffffff]/60 dark:bg-[#181a20]/60 text-xs text-[#756f68] dark:text-[#a39cae] no-print transition-colors font-mono">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
@@ -100,9 +108,34 @@ export default function Footer({ onSelectTab, onOpenHelp, playTick }) {
           <div>
             &copy; {new Date().getFullYear()} QuickSplit Pro. Open Source under MIT License.
           </div>
-          <div className="flex items-center gap-1.5 text-[#0d9488] font-bold">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            100% Client-Side • Zero Telemetry &bull; Safe Math
+          <div className="flex items-center flex-wrap justify-center gap-2.5">
+            {isOffline ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#d97706]/15 text-[#d97706] border border-[#d97706]/40 font-bold text-[10px]">
+                <WifiOff className="w-3 h-3" />
+                OFFLINE MODE
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0d9488]/10 text-[#0d9488] border border-[#0d9488]/30 font-bold text-[10px]">
+                <ShieldCheck className="w-3 h-3" />
+                {offlineReady ? "OFFLINE READY" : "LOCAL-FIRST PWA"}
+              </span>
+            )}
+            {canInstall && (
+              <button
+                type="button"
+                onClick={() => {
+                  playTick?.();
+                  onInstallApp?.();
+                }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1c1917] text-white dark:bg-[#f5f2eb] dark:text-[#1c1917] font-bold text-[10px] cursor-pointer"
+              >
+                <Download className="w-3 h-3" />
+                Install App
+              </button>
+            )}
+            <span className="text-[#0d9488] font-bold">
+              100% Client-Side • Zero Telemetry
+            </span>
           </div>
         </div>
       </div>

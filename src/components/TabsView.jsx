@@ -14,10 +14,14 @@ import {
   Sparkles,
   Receipt,
   Calendar,
-  Upload
+  Upload,
+  Wallet,
+  MessageSquare,
+  X
 } from "lucide-react";
 import { CURRENCIES, DEFAULT_CURRENCY } from "../constants/index.js";
 import { formatCurrency } from "../utils/currency.js";
+import { buildPaymentNudgeText, getMemberUpiId } from "../utils/upi.js";
 import {
   TAB_CATEGORIES,
   aggregateTabBalances,
@@ -33,6 +37,7 @@ export default function TabsView({
   onLoadDemoTab,
   onDeleteTab,
   onAddMember,
+  onUpdateMemberUpi,
   onRemoveBill,
   onRecordPayment,
   onUndoPayment,
@@ -50,6 +55,8 @@ export default function TabsView({
   const [newTabCurrency, setNewTabCurrency] = useState(defaultCurrency || DEFAULT_CURRENCY);
   const [newMembersInput, setNewMembersInput] = useState("");
   const [newSingleMember, setNewSingleMember] = useState("");
+  const [editingMemberUpiId, setEditingMemberUpiId] = useState(null);
+  const [memberUpiDraft, setMemberUpiDraft] = useState("");
 
   const summary = useMemo(() => aggregateTabBalances(activeTab), [activeTab]);
   const tabCurrency = activeTab?.currency || DEFAULT_CURRENCY;
@@ -402,43 +409,104 @@ export default function TabsView({
                 {summary.memberStats.map((m) => {
                   const isCreditor = m.netBalance > 0.01;
                   const isDebtor = m.netBalance < -0.01;
+                  const tabMember = activeTab.members?.find((tm) => tm.id === m.id);
+                  const savedVpa = tabMember?.upiId || getMemberUpiId(m.name);
+                  const isEditingUpi = editingMemberUpiId === m.id;
                   return (
-                    <div key={m.id} className="py-3 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-mono font-bold shrink-0 border-2 border-[#1c1917] dark:border-[#2e323b]"
-                          style={{ backgroundColor: m.color }}
-                        >
-                          {m.name.charAt(0).toUpperCase()}
+                    <div key={m.id} className="py-3 space-y-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-mono font-bold shrink-0 border-2 border-[#1c1917] dark:border-[#2e323b]"
+                            style={{ backgroundColor: m.color }}
+                          >
+                            {m.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-sm truncate text-[#1c1917] dark:text-[#f5f2eb]">
+                                {m.name}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playTick?.();
+                                  if (isEditingUpi) {
+                                    setEditingMemberUpiId(null);
+                                  } else {
+                                    setEditingMemberUpiId(m.id);
+                                    setMemberUpiDraft(savedVpa || "");
+                                  }
+                                }}
+                                className={`p-1 rounded hover:bg-[#ede7dc] dark:hover:bg-white/10 transition-colors cursor-pointer ${
+                                  savedVpa ? "text-[#0d9488]" : "text-[#756f68] hover:text-[#e05332]"
+                                }`}
+                                title={savedVpa ? `UPI: ${savedVpa} (click to edit)` : `Add UPI ID for ${m.name}`}
+                              >
+                                <Wallet className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            <div className="text-[11px] font-mono text-[#756f68] dark:text-[#a39cae]">
+                              Paid: {formatCurrency(m.totalPaid, tabCurrency)} · Fair Share:{" "}
+                              {formatCurrency(m.totalShare, tabCurrency)}
+                            </div>
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <div className="font-bold text-sm truncate text-[#1c1917] dark:text-[#f5f2eb]">
-                            {m.name}
-                          </div>
-                          <div className="text-[11px] font-mono text-[#756f68] dark:text-[#a39cae]">
-                            Paid: {formatCurrency(m.totalPaid, tabCurrency)} · Fair Share:{" "}
-                            {formatCurrency(m.totalShare, tabCurrency)}
-                          </div>
+
+                        <div className="text-right shrink-0 font-mono text-xs font-bold">
+                          {isCreditor && (
+                            <span className="px-2.5 py-1 rounded-md bg-[#0d9488]/10 text-[#0d9488] border border-[#0d9488]/30">
+                              +{formatCurrency(m.netBalance, tabCurrency)}
+                            </span>
+                          )}
+                          {isDebtor && (
+                            <span className="px-2.5 py-1 rounded-md bg-[#e05332]/10 text-[#e05332] border border-[#e05332]/30">
+                              -{formatCurrency(Math.abs(m.netBalance), tabCurrency)}
+                            </span>
+                          )}
+                          {!isCreditor && !isDebtor && (
+                            <span className="px-2.5 py-1 rounded-md bg-[#f5f2eb] dark:bg-white/5 text-[#756f68] border border-[#ded8cb] dark:border-white/10">
+                              Settled ✓
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      <div className="text-right shrink-0 font-mono text-xs font-bold">
-                        {isCreditor && (
-                          <span className="px-2.5 py-1 rounded-md bg-[#0d9488]/10 text-[#0d9488] border border-[#0d9488]/30">
-                            +{formatCurrency(m.netBalance, tabCurrency)}
-                          </span>
-                        )}
-                        {isDebtor && (
-                          <span className="px-2.5 py-1 rounded-md bg-[#e05332]/10 text-[#e05332] border border-[#e05332]/30">
-                            -{formatCurrency(Math.abs(m.netBalance), tabCurrency)}
-                          </span>
-                        )}
-                        {!isCreditor && !isDebtor && (
-                          <span className="px-2.5 py-1 rounded-md bg-[#f5f2eb] dark:bg-white/5 text-[#756f68] border border-[#ded8cb] dark:border-white/10">
-                            Settled ✓
-                          </span>
-                        )}
-                      </div>
+                      {isEditingUpi && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const clean = memberUpiDraft.trim();
+                            onUpdateMemberUpi?.(activeTab.id, m.id, clean);
+                            playTick?.();
+                            setEditingMemberUpiId(null);
+                            showToast(clean ? `Saved UPI ID for ${m.name}` : `Cleared UPI ID for ${m.name}`);
+                          }}
+                          className="pl-11 flex items-center gap-1.5 font-mono"
+                        >
+                          <input
+                            type="text"
+                            autoFocus
+                            value={memberUpiDraft}
+                            onChange={(e) => setMemberUpiDraft(e.target.value)}
+                            placeholder={`UPI ID for ${m.name} (e.g. name@upi)`}
+                            className="flex-1 min-w-0 px-2.5 py-1 text-xs rounded-md bg-[#f5f2eb] dark:bg-[#0f1115] border border-[#1c1917] dark:border-[#2e323b] focus:outline-none focus:border-[#e05332]"
+                          />
+                          <button
+                            type="submit"
+                            className="px-2.5 py-1 rounded-md bg-[#0d9488] text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingMemberUpiId(null)}
+                            className="p-1 text-[#756f68] hover:text-[#e05332] cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </form>
+                      )}
                     </div>
                   );
                 })}
@@ -461,53 +529,87 @@ export default function TabsView({
                 </div>
               ) : (
                 <div className="space-y-2.5 font-mono">
-                  {summary.settlements.map((s, idx) => (
-                    <div
-                      key={`${s.fromId}-${s.toId}-${idx}`}
-                      className="p-3 rounded-lg bg-[#f5f2eb] dark:bg-[#0f1115] border-2 border-[#1c1917] dark:border-[#2e323b] space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0 text-xs">
-                          <span className="font-bold truncate">{s.from}</span>
-                          <ArrowRight className="w-3 h-3 text-[#e05332] shrink-0" />
-                          <span className="font-bold truncate">{s.to}</span>
+                  {summary.settlements.map((s, idx) => {
+                    const creditor = activeTab.members?.find(
+                      (m) => m.id === s.toId || m.name.toLowerCase() === s.to.toLowerCase()
+                    );
+                    const creditorVpa = creditor?.upiId || getMemberUpiId(s.to);
+                    return (
+                      <div
+                        key={`${s.fromId}-${s.toId}-${idx}`}
+                        className="p-3 rounded-lg bg-[#f5f2eb] dark:bg-[#0f1115] border-2 border-[#1c1917] dark:border-[#2e323b] space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0 text-xs">
+                            <span className="font-bold truncate">{s.from}</span>
+                            <ArrowRight className="w-3 h-3 text-[#e05332] shrink-0" />
+                            <span className="font-bold truncate">{s.to}</span>
+                          </div>
+                          <span className="font-black text-sm text-[#0d9488] shrink-0">
+                            {s.formatted}
+                          </span>
                         </div>
-                        <span className="font-black text-sm text-[#0d9488] shrink-0">
-                          {s.formatted}
-                        </span>
+                        <div className="flex items-center flex-wrap gap-1.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playTick?.();
+                              onRecordPayment(activeTab.id, {
+                                fromId: s.fromId,
+                                toId: s.toId,
+                                amount: s.amount
+                              });
+                              showToast(`Recorded ${s.from} ➔ ${s.to} (${s.formatted}) ✓`);
+                            }}
+                            className="flex-1 py-1.5 px-2.5 rounded-md bg-[#0d9488] hover:bg-[#0f766e] text-white text-[11px] font-bold cursor-pointer flex items-center justify-center gap-1"
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            Mark Settled
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playTick?.();
+                              onOpenQRForAmount({
+                                amount: s.amount,
+                                currency: tabCurrency,
+                                label: `${s.from} ➔ ${s.to}`,
+                                payeeName: s.to,
+                                payerName: s.from,
+                                initialUpiId: creditorVpa,
+                                note: activeTab.name
+                              });
+                            }}
+                            className="py-1.5 px-2.5 rounded-md bg-white dark:bg-[#181a20] border border-[#1c1917] dark:border-[#2e323b] text-[11px] font-bold cursor-pointer flex items-center gap-1 hover:border-[#e05332]"
+                            title={`Pay ${s.to} via UPI`}
+                          >
+                            <QrCode className="w-3 h-3 text-[#e05332]" />
+                            {tabCurrency === "INR" ? "QR / Pay" : "Pay"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playTick?.();
+                              const msg = buildPaymentNudgeText({
+                                fromName: s.from,
+                                toName: s.to,
+                                amountFormatted: s.formatted,
+                                upiId: creditorVpa,
+                                sessionTitle: activeTab.name
+                              });
+                              navigator.clipboard?.writeText(msg);
+                              showToast(`Copied nudge for ${s.from}!`);
+                            }}
+                            className="py-1.5 px-2.5 rounded-md bg-white dark:bg-[#181a20] border border-[#1c1917] dark:border-[#2e323b] text-[11px] font-bold cursor-pointer flex items-center gap-1 hover:border-[#0d9488]"
+                            title={`Copy WhatsApp reminder for ${s.from}`}
+                          >
+                            <MessageSquare className="w-3 h-3 text-[#0d9488]" />
+                            Nudge
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playTick?.();
-                            onRecordPayment(activeTab.id, {
-                              fromId: s.fromId,
-                              toId: s.toId,
-                              amount: s.amount
-                            });
-                            showToast(`Recorded ${s.from} ➔ ${s.to} (${s.formatted}) ✓`);
-                          }}
-                          className="flex-1 py-1.5 px-2.5 rounded-md bg-[#0d9488] hover:bg-[#0f766e] text-white text-[11px] font-bold cursor-pointer flex items-center justify-center gap-1"
-                        >
-                          <CheckCircle2 className="w-3 h-3" />
-                          Mark Settled
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playTick?.();
-                            onOpenQRForAmount(s.amount, tabCurrency, `${s.from} ➔ ${s.to}`);
-                          }}
-                          className="py-1.5 px-2.5 rounded-md bg-white dark:bg-[#181a20] border border-[#1c1917] dark:border-[#2e323b] text-[11px] font-bold cursor-pointer flex items-center gap-1"
-                          title="Open UPI QR for this transfer"
-                        >
-                          <QrCode className="w-3 h-3 text-[#e05332]" />
-                          UPI QR
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 

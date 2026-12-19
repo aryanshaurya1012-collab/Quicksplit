@@ -22,6 +22,7 @@ import {
   createDemoTripTab,
   mergeBillIntoTab
 } from "../src/utils/tabs.js";
+import { buildUpiPaymentUri, buildPaymentNudgeText } from "../src/utils/upi.js";
 
 let passes = 0;
 let fails = 0;
@@ -492,6 +493,66 @@ console.log("\n[Test Suite 12] OCR-Noisy Receipt Parser & Reconciliation:");
       mismatchParsed.reconciliation.calculatedTotal === 189 &&
       mismatchParsed.reconciliation.delta === -189,
     "Detects mismatch status and exact negative delta (-189) when an item is missing"
+  );
+}
+
+// Test 13: Per-Member UPI URI Builder & WhatsApp Nudge Formatter
+console.log("\n[Test Suite 13] Per-Member UPI URI & Payment Nudge:");
+{
+  const uri = buildUpiPaymentUri({
+    upiId: "alice.doe@okaxis",
+    payeeName: "Alice & Co.",
+    amount: 450.5,
+    note: "Goa Trip #1",
+    currency: "INR"
+  });
+  assert(
+    uri === "upi://pay?pa=alice.doe%40okaxis&pn=Alice%20%26%20Co.&am=450.50&cu=INR&tn=Goa%20Trip%20%231",
+    "buildUpiPaymentUri formats 2 decimals and encodes special characters in payeeName & note"
+  );
+
+  const wholeAmountUri = buildUpiPaymentUri({
+    upiId: "bob@upi",
+    payeeName: "Bob",
+    amount: 1200,
+    note: "Dinner"
+  });
+  assert(wholeAmountUri.includes("am=1200.00"), "Whole integer amount is formatted strictly to 2 decimal places");
+
+  assert(buildUpiPaymentUri({ upiId: "", payeeName: "Bob", amount: 100 }) === "", "Rejects empty VPA");
+  assert(buildUpiPaymentUri({ upiId: "invalid-vpa", payeeName: "Bob", amount: 100 }) === "", "Rejects VPA missing @");
+  assert(buildUpiPaymentUri({ upiId: "bob@upi", payeeName: "Bob", amount: 0 }) === "", "Rejects zero/negative amount");
+  assert(
+    buildUpiPaymentUri({ upiId: "bob@upi", payeeName: "Bob", amount: 50, currency: "USD" }) === "",
+    "Returns empty URI for non-INR currency"
+  );
+
+  const nudgeWithUpi = buildPaymentNudgeText({
+    fromName: "Friend 2",
+    toName: "Friend 1",
+    amountFormatted: "₹350.00",
+    upiId: "friend1@okicici",
+    sessionTitle: "Friday Dinner"
+  });
+  assert(
+    nudgeWithUpi.includes("Friend 2") &&
+      nudgeWithUpi.includes("₹350.00") &&
+      nudgeWithUpi.includes("Friend 1") &&
+      nudgeWithUpi.includes("friend1@okicici") &&
+      nudgeWithUpi.includes("Friday Dinner"),
+    "buildPaymentNudgeText includes debtor, amount, creditor, UPI ID & session title"
+  );
+
+  const nudgeNoUpi = buildPaymentNudgeText({
+    fromName: "Guest",
+    toName: "Host",
+    amountFormatted: "$24.50",
+    upiId: "",
+    sessionTitle: "Brunch"
+  });
+  assert(
+    !nudgeNoUpi.includes("UPI") && nudgeNoUpi.includes("$24.50"),
+    "buildPaymentNudgeText omits UPI phrase gracefully when VPA is blank"
   );
 }
 

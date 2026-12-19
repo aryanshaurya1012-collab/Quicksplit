@@ -27,13 +27,17 @@ import {
   writeJsonStorage,
   createHistoryEntry,
   createBillSnapshotFromWorkspace,
-  createBillSnapshotFromHistory
+  createBillSnapshotFromHistory,
+  aggregateTabBalances,
+  buildTabWhatsAppSummary,
+  getMemberUpiId
 } from "./utils/index.js";
 
 import { useTheme } from "./hooks/useTheme";
 import { useAudioHaptics } from "./hooks/useAudioHaptics";
 import { useSplitKeyboardShortcuts } from "./hooks/useSplitKeyboardShortcuts";
 import { useTabs } from "./hooks/useTabs";
+import { usePwaInstall } from "./hooks/usePwaInstall";
 
 import Navbar from "./components/Navbar";
 import SessionHeader from "./components/SessionHeader";
@@ -55,6 +59,7 @@ import SettlementModal from "./components/SettlementModal";
 import SmartPasteModal from "./components/SmartPasteModal";
 import SampleReceiptsModal from "./components/SampleReceiptsModal";
 import HelpModal from "./components/HelpModal";
+import ShareSheetModal from "./components/ShareSheetModal";
 
 const DEFAULT_ITEMS = [
   { id: "item_1", name: "Starters & Appetizers", price: "600", sharedBy: ["p1", "p2", "p3", "p4"] },
@@ -108,6 +113,14 @@ export default function App() {
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [history, setHistory] = useState(() => readJsonStorage("quicksplit-history", []) || []);
   const [qrOverride, setQrOverride] = useState(null);
+  const [shareSheet, setShareSheet] = useState({
+    isOpen: false,
+    url: "",
+    title: "",
+    subtitle: "",
+    summaryText: "",
+    kind: "check"
+  });
 
   const {
     tabs,
@@ -117,6 +130,7 @@ export default function App() {
     loadDemoTab,
     deleteTab,
     addMemberToTab,
+    updateMemberUpiId,
     addBillToTab,
     removeBillFromTab,
     recordPayment,
@@ -132,6 +146,24 @@ export default function App() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToastMessage(""), 2800);
   }, []);
+
+  const handlePwaOfflineReady = useCallback(() => {
+    showToast("QuickSplit Pro cached for 100% offline use ✓");
+  }, [showToast]);
+
+  const handlePwaUpdateReady = useCallback(() => {
+    showToast("New app version ready — refreshing cleanly...");
+  }, [showToast]);
+
+  const {
+    canInstall: canInstallPwa,
+    promptInstall: handleInstallPwa,
+    isOffline,
+    offlineReady
+  } = usePwaInstall({
+    onOfflineReady: handlePwaOfflineReady,
+    onUpdateReady: handlePwaUpdateReady
+  });
 
   // Restore Shared Check (#share=) or Shared Tab (#tab=) Deep-Link on Initial Mount
   useEffect(() => {
@@ -307,13 +339,26 @@ export default function App() {
       items
     });
 
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(url).then(() => {
-        showToast("Shareable link copied! Send to your friends ✨");
-      });
-    } else {
-      showToast("Link: " + url);
-    }
+    const summaryText =
+      activeSplit.bill > 0
+        ? buildReceiptSummary(
+            activeSplit,
+            currency,
+            partyWithShares,
+            items,
+            splitMode === "itemized",
+            settlements
+          )
+        : "";
+
+    setShareSheet({
+      isOpen: true,
+      url,
+      title: sessionTitle || "Bill Split",
+      subtitle: `${friends.length} people • ${formatCurrency(activeSplit.total, currency)}`,
+      summaryText,
+      kind: "check"
+    });
   }, [
     sessionTitle,
     sessionCategory,
@@ -329,8 +374,10 @@ export default function App() {
     effectiveSinglePayerId,
     friends,
     items,
-    playTick,
-    showToast
+    activeSplit,
+    partyWithShares,
+    settlements,
+    playTick
   ]);
 
   const handleSaveHistory = useCallback(
@@ -410,28 +457,9 @@ export default function App() {
       showToast("Please enter a bill amount first");
       return;
     }
-
-    const text = buildReceiptSummary(
-      activeSplit,
-      currency,
-      partyWithShares,
-      items,
-      splitMode === "itemized",
-      settlements
-    );
-
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: `QuickSplit — ${sessionTitle}`, text });
-        handleSaveHistory(true);
-        showToast("Shared successfully!");
-      } catch (e) {
-        if (e.name !== "AbortError") handleCopySummary();
-      }
-    } else {
-      handleCopySummary();
-    }
-  }, [activeSplit, sessionTitle, currency, partyWithShares, items, splitMode, settlements, handleSaveHistory, handleCopySummary, showToast]);
+    handleSaveHistory(true);
+    await handleShareLink();
+  }, [activeSplit.bill, handleSaveHistory, handleShareLink, showToast]);
 
   const handlePrint = useCallback(() => {
     playTick();
@@ -537,7 +565,7 @@ export default function App() {
 
   const handleImportParsedItems = useCallback(
     (newParsedItems, adjustments = {}) => {
-      setCurrentTab("calculator");
+      setCurrentTab("calc");
       setSplitMode("itemized");
       setItems((prev) => [...prev, ...newParsedItems]);
       if (adjustments.taxPercent > 0) {
@@ -728,15 +756,49 @@ export default function App() {
     async (tab) => {
       playTick();
       const url = await getShareableTabUrlAsync(tab);
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(url).then(() => {
-          showToast(`Shareable link for "${tab.name}" copied! 🧳`);
-        });
-      } else {
-        showToast("Link: " + url);
-      }
+      const tabSummary = aggregateTabBalances(tab);
+      setShareSheet({
+        isOpen: true,
+        url,
+        title: tab.name,
+        subtitle: `${tabSummary.billCount} bills • ${formatCurrency(tabSummary.totalSpent, tab.currency || currency)}`,
+        summaryText: buildTabWhatsAppSummary(tab, tabSummary),
+        kind: "tab"
+      });
     },
-    [playTick, showToast]
+    [playTick, currency]
+  );
+
+  const handleOpenQrModal = useCallback(
+    (override = null) => {
+      if (override && typeof override === "object" && override.amount !== undefined) {
+        setQrOverride(override);
+      } else {
+        const primaryPayer =
+          payerMode === "single"
+            ? friends.find((f) => f.id === effectiveSinglePayerId) || friends[0]
+            : null;
+        if (primaryPayer) {
+          const defaultAmount =
+            splitMode === "equal"
+              ? activeSplit.perPerson
+              : partyWithShares.find((f) => !f.paid)?.totalShare || activeSplit.perPerson;
+          setQrOverride({
+            amount: defaultAmount,
+            currency,
+            label: `${sessionTitle || "Bill Split"} — Pay ${primaryPayer.name}`,
+            payeeName: primaryPayer.name,
+            payerName: "",
+            initialUpiId: primaryPayer.upiId || getMemberUpiId(primaryPayer.name),
+            note: sessionTitle
+          });
+        } else {
+          setQrOverride(null);
+        }
+      }
+      setShowQRModal(true);
+    },
+    [payerMode, friends, effectiveSinglePayerId, currency, sessionTitle, activeSplit.perPerson, partyWithShares, splitMode]
   );
 
   useSplitKeyboardShortcuts({
@@ -812,6 +874,9 @@ export default function App() {
           toggleSound={toggleSound}
           onShareLink={handleShareLink}
           onOpenHelp={() => setShowHelpModal(true)}
+          canInstall={canInstallPwa}
+          onInstallApp={handleInstallPwa}
+          isOffline={isOffline}
           playTick={playTick}
         />
 
@@ -979,7 +1044,7 @@ export default function App() {
                     onSave={() => handleSaveHistory(false)}
                     onPrint={handlePrint}
                     onReset={handleReset}
-                    onOpenQR={() => setShowQRModal(true)}
+                    onOpenQR={() => handleOpenQrModal(null)}
                     onOpenSettlement={() => setCurrentTab("settle")}
                     onOpenQuickSettle={() => setShowSettlementModal(true)}
                     onExportCSV={handleExportCSV}
@@ -998,13 +1063,14 @@ export default function App() {
               partyWithShares={partyWithShares}
               settlements={settlements}
               totalCheck={activeSplit.total}
+              sessionTitle={sessionTitle}
               payerMode={payerMode}
               setPayerMode={setPayerMode}
               singlePayerId={effectiveSinglePayerId}
               setSinglePayerId={setSinglePayerId}
               onUpdatePaidAmount={handleUpdatePaidAmount}
               currency={currency}
-              onOpenQR={() => setShowQRModal(true)}
+              onOpenQR={(override) => handleOpenQrModal(override)}
               showToast={showToast}
               playTick={playTick}
             />
@@ -1048,15 +1114,13 @@ export default function App() {
               onLoadDemoTab={loadDemoTab}
               onDeleteTab={deleteTab}
               onAddMember={addMemberToTab}
+              onUpdateMemberUpi={updateMemberUpiId}
               onRemoveBill={removeBillFromTab}
               onRecordPayment={recordPayment}
               onUndoPayment={undoRecordedPayment}
               onLoadBillIntoCalc={handleLoadTabBillIntoCalc}
               onShareTab={handleShareTab}
-              onOpenQRForAmount={(amount, tabCurr, label) => {
-                setQrOverride({ amount, currency: tabCurr, label });
-                setShowQRModal(true);
-              }}
+              onOpenQRForAmount={(override) => handleOpenQrModal(override)}
               currentFriends={friends}
               defaultCurrency={currency}
               showToast={showToast}
@@ -1069,6 +1133,10 @@ export default function App() {
       <Footer
         onSelectTab={(tabId) => setCurrentTab(tabId)}
         onOpenHelp={() => setShowHelpModal(true)}
+        isOffline={isOffline}
+        offlineReady={offlineReady}
+        canInstall={canInstallPwa}
+        onInstallApp={handleInstallPwa}
         playTick={playTick}
       />
 
@@ -1083,7 +1151,21 @@ export default function App() {
         amount={qrOverride ? qrOverride.amount : qrDefaultAmount}
         currency={qrOverride ? qrOverride.currency : currency}
         contextLabel={qrOverride ? qrOverride.label : ""}
+        payeeName={qrOverride ? qrOverride.payeeName : ""}
+        payerName={qrOverride ? qrOverride.payerName : ""}
+        initialUpiId={qrOverride ? qrOverride.initialUpiId : ""}
+        note={qrOverride ? qrOverride.note : sessionTitle}
+        sessionTitle={sessionTitle}
         partyWithShares={qrOverride ? [] : partyWithShares}
+        onMemberUpiSaved={(memberName, vpa) => {
+          setFriends((prev) =>
+            prev.map((f) =>
+              f.name.trim().toLowerCase() === memberName.trim().toLowerCase()
+                ? { ...f, upiId: vpa }
+                : f
+            )
+          );
+        }}
         showToast={showToast}
         playTick={playTick}
       />
@@ -1094,12 +1176,26 @@ export default function App() {
         friends={friends}
         settlements={settlements}
         totalCheck={activeSplit.total}
+        sessionTitle={sessionTitle}
         payerMode={payerMode}
         setPayerMode={setPayerMode}
         singlePayerId={effectiveSinglePayerId}
         setSinglePayerId={setSinglePayerId}
         onUpdatePaidAmount={handleUpdatePaidAmount}
+        onOpenQR={(override) => handleOpenQrModal(override)}
         currency={currency}
+        showToast={showToast}
+        playTick={playTick}
+      />
+
+      <ShareSheetModal
+        isOpen={shareSheet.isOpen}
+        onClose={() => setShareSheet((prev) => ({ ...prev, isOpen: false }))}
+        url={shareSheet.url}
+        title={shareSheet.title}
+        subtitle={shareSheet.subtitle}
+        summaryText={shareSheet.summaryText}
+        kind={shareSheet.kind}
         showToast={showToast}
         playTick={playTick}
       />

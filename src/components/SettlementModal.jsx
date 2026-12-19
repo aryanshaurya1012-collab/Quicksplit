@@ -1,6 +1,7 @@
 import React from "react";
-import { X, Handshake, ArrowRight, Copy } from "lucide-react";
+import { X, Handshake, ArrowRight, Copy, QrCode, MessageSquare } from "lucide-react";
 import { formatSettlementPlanText } from "../utils/receipt.js";
+import { buildPaymentNudgeText, getMemberUpiId } from "../utils/upi.js";
 import PayerAllocationControls from "./PayerAllocationControls.jsx";
 
 export default function SettlementModal({
@@ -9,11 +10,13 @@ export default function SettlementModal({
   friends,
   settlements,
   totalCheck,
+  sessionTitle = "",
   payerMode,
   setPayerMode,
   singlePayerId,
   setSinglePayerId,
   onUpdatePaidAmount,
+  onOpenQR,
   currency,
   showToast,
   playTick
@@ -76,21 +79,70 @@ export default function SettlementModal({
               ✓ All shares are already settled!
             </div>
           ) : (
-            settlements.map((s, idx) => (
-              <div
-                key={`${s.fromId}-${s.toId}-${idx}`}
-                className="flex items-center justify-between p-2.5 rounded-lg bg-[#f5f2eb] dark:bg-[#0f1115] border-2 border-[#1c1917] dark:border-[#2e323b] text-xs"
-              >
-                <div className="flex items-center gap-2 truncate">
-                  <span className="font-bold text-[#1c1917] dark:text-[#f5f2eb]">{s.from}</span>
-                  <ArrowRight className="w-3 h-3 text-[#e05332] shrink-0" />
-                  <span className="font-bold text-[#1c1917] dark:text-[#f5f2eb]">{s.to}</span>
+            settlements.map((s, idx) => {
+              const creditor = friends.find((f) => f.id === s.toId || f.name === s.to);
+              const creditorVpa = creditor?.upiId || getMemberUpiId(s.to);
+              return (
+                <div
+                  key={`${s.fromId}-${s.toId}-${idx}`}
+                  className="p-2.5 rounded-lg bg-[#f5f2eb] dark:bg-[#0f1115] border-2 border-[#1c1917] dark:border-[#2e323b] text-xs space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 truncate">
+                      <span className="font-bold text-[#1c1917] dark:text-[#f5f2eb]">{s.from}</span>
+                      <ArrowRight className="w-3 h-3 text-[#e05332] shrink-0" />
+                      <span className="font-bold text-[#1c1917] dark:text-[#f5f2eb]">{s.to}</span>
+                    </div>
+                    <span className="font-black text-[#0d9488] shrink-0 ml-2">
+                      {s.formatted}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {onOpenQR && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTick?.();
+                          onOpenQR({
+                            amount: s.amount,
+                            currency,
+                            label: `${s.from} ➔ ${s.to}`,
+                            payeeName: s.to,
+                            payerName: s.from,
+                            initialUpiId: creditorVpa,
+                            note: sessionTitle || "QuickSplit settlement"
+                          });
+                        }}
+                        className="flex-1 py-1 px-2 rounded bg-white dark:bg-[#181a20] border border-[#1c1917] dark:border-[#2e323b] text-[10px] font-bold cursor-pointer flex items-center justify-center gap-1 hover:border-[#e05332]"
+                      >
+                        <QrCode className="w-3 h-3 text-[#e05332]" />
+                        {currency === "INR" ? "QR / Pay" : "Pay Info"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTick?.();
+                        const msg = buildPaymentNudgeText({
+                          fromName: s.from,
+                          toName: s.to,
+                          amountFormatted: s.formatted,
+                          upiId: creditorVpa,
+                          sessionTitle: sessionTitle || "our bill split"
+                        });
+                        navigator.clipboard?.writeText(msg);
+                        showToast(`Copied nudge for ${s.from}!`);
+                      }}
+                      className="flex-1 py-1 px-2 rounded bg-white dark:bg-[#181a20] border border-[#1c1917] dark:border-[#2e323b] text-[10px] font-bold cursor-pointer flex items-center justify-center gap-1 hover:border-[#0d9488]"
+                    >
+                      <MessageSquare className="w-3 h-3 text-[#0d9488]" />
+                      Nudge
+                    </button>
+                  </div>
                 </div>
-                <span className="font-black text-[#0d9488] shrink-0 ml-2">
-                  {s.formatted}
-                </span>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 

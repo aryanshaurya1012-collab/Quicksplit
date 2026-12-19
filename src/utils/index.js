@@ -7,3 +7,4 @@ export * from "./csv.js";
 export * from "./shareLink.js";
 export * from "./storage.js";
 export * from "./tabs.js";
+export * from "./upi.js";

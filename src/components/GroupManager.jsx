@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
-import { Users, Minus, Plus, UserPlus, Check, X, Sparkles, Shuffle } from "lucide-react";
+import { Users, Minus, Plus, UserPlus, Check, X, Sparkles, Shuffle, Wallet } from "lucide-react";
 import { AVATAR_COLORS, pickRandomUnusedName, RANDOM_NAME_POOL } from "../constants/index.js";
+import { getMemberUpiId, saveMemberUpiId } from "../utils/upi.js";
 
 function pruneRemovedFriendsFromItems(items, activeFriendIds) {
   const validSet = new Set(activeFriendIds);
@@ -26,6 +27,8 @@ export default function GroupManager({
   const [showAddFriend, setShowAddFriend] = useState(false);
   const [newFriendName, setNewFriendName] = useState("");
   const [editingFriendId, setEditingFriendId] = useState(null);
+  const [editingUpiFriendId, setEditingUpiFriendId] = useState(null);
+  const [upiDraft, setUpiDraft] = useState("");
   const addFriendInputRef = useRef(null);
 
   const handleSetPeopleCount = (count) => {
@@ -84,6 +87,7 @@ export default function GroupManager({
       id: `p_${Date.now()}`,
       name,
       color: AVATAR_COLORS[friends.length % AVATAR_COLORS.length],
+      upiId: getMemberUpiId(name) || "",
       paid: false,
       paidAmount: 0
     };
@@ -123,9 +127,38 @@ export default function GroupManager({
 
   const handleUpdateName = (id, newName) => {
     setFriends((prev) =>
-      prev.map((f) => (f.id === id ? { ...f, name: newName.trim() || f.name } : f))
+      prev.map((f) => {
+        if (f.id !== id) return f;
+        const nextName = newName.trim() || f.name;
+        const existingUpi = f.upiId || getMemberUpiId(nextName) || "";
+        return { ...f, name: nextName, upiId: existingUpi };
+      })
     );
     setEditingFriendId(null);
+  };
+
+  const handleOpenUpiEditor = (friend) => {
+    playTick?.();
+    if (editingUpiFriendId === friend.id) {
+      setEditingUpiFriendId(null);
+      return;
+    }
+    setEditingUpiFriendId(friend.id);
+    setUpiDraft(friend.upiId || getMemberUpiId(friend.name) || "");
+  };
+
+  const handleSaveMemberUpi = (e) => {
+    e.preventDefault();
+    const target = friends.find((f) => f.id === editingUpiFriendId);
+    if (!target) return;
+    const cleanVpa = upiDraft.trim();
+    saveMemberUpiId(target.name, cleanVpa);
+    setFriends((prev) =>
+      prev.map((f) => (f.id === target.id ? { ...f, upiId: cleanVpa } : f))
+    );
+    playTick?.();
+    setEditingUpiFriendId(null);
+    showToast(cleanVpa ? `Saved UPI ID for ${target.name}` : `Cleared UPI ID for ${target.name}`);
   };
 
   return (
@@ -273,6 +306,23 @@ export default function GroupManager({
 
                 <button
                   type="button"
+                  onClick={() => handleOpenUpiEditor(friend)}
+                  className={`p-0.5 rounded-full transition-colors cursor-pointer ${
+                    friend.upiId || getMemberUpiId(friend.name)
+                      ? "text-[#0d9488]"
+                      : "text-[#756f68] hover:text-[#e05332]"
+                  }`}
+                  title={
+                    friend.upiId || getMemberUpiId(friend.name)
+                      ? `UPI: ${friend.upiId || getMemberUpiId(friend.name)} (click to edit)`
+                      : `Set UPI ID for ${friend.name}`
+                  }
+                >
+                  <Wallet className="w-3 h-3" />
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => togglePaid(friend.id)}
                   className="ml-1 p-0.5 hover:bg-[#ede7dc] dark:hover:bg-white/10 rounded-full transition-colors cursor-pointer"
                   title={friend.paid ? "Mark pending" : "Mark paid"}
@@ -298,6 +348,37 @@ export default function GroupManager({
             );
           })}
         </div>
+
+        {editingUpiFriendId && (
+          <form
+            onSubmit={handleSaveMemberUpi}
+            className="mt-3 p-2.5 rounded-lg bg-[#f5f2eb] dark:bg-[#0f1115] border-2 border-[#1c1917] dark:border-[#2e323b] flex items-center gap-2 font-mono animate-fade-in"
+          >
+            <Wallet className="w-3.5 h-3.5 text-[#0d9488] shrink-0" />
+            <input
+              type="text"
+              value={upiDraft}
+              onChange={(e) => setUpiDraft(e.target.value)}
+              autoFocus
+              placeholder={`UPI ID for ${friends.find((f) => f.id === editingUpiFriendId)?.name || "member"} (e.g. name@upi)`}
+              className="flex-1 min-w-0 px-2.5 py-1 text-xs rounded-md border border-[#ded8cb] dark:border-[#2e323b] bg-white dark:bg-[#181a20] text-[#1c1917] dark:text-[#f5f2eb] focus:outline-none focus:border-[#e05332]"
+            />
+            <button
+              type="submit"
+              className="px-2.5 py-1 rounded-md bg-[#0d9488] hover:bg-[#0f766e] text-white text-[11px] font-bold border border-[#1c1917] cursor-pointer shrink-0"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingUpiFriendId(null)}
+              className="p-1 text-[#756f68] hover:text-[#1c1917] dark:hover:text-white cursor-pointer"
+              aria-label="Cancel UPI edit"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </form>
+        )}
       </div>
 
       {/* Round Up Toggle Switch */}
