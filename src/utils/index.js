@@ -6,3 +6,4 @@ export * from "./parser.js";
 export * from "./csv.js";
 export * from "./shareLink.js";
 export * from "./storage.js";
+export * from "./tabs.js";

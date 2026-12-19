@@ -1,10 +1,27 @@
 /**
  * Escapes an individual CSV cell safely following RFC 4180 and preventing formula injection.
  */
-function escapeCsvCell(value) {
+export function escapeCsvCell(value) {
   const str = String(value ?? "");
   const safeStr = /^[=+\-@\t\r]/.test(str) && typeof value === "string" ? `'${str}` : str;
   return `"${safeStr.replace(/"/g, '""')}"`;
+}
+
+/**
+ * Triggers a pure client-side CSV file download from an array of rows.
+ */
+export function downloadCsvRows(rows, filename) {
+  const csvContent = rows.map((row) => row.map(escapeCsvCell).join(",")).join("\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const blobUrl = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.setAttribute("href", blobUrl);
+  link.setAttribute("download", filename || `QuickSplit-Export-${Date.now()}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(blobUrl);
 }
 
 /**
@@ -54,15 +71,5 @@ export function exportToCSV(splitData, currencyCode = "INR", friends = [], items
     rows.push([f.name, amount, Number(f.paidAmount) || 0, f.paid ? "Paid" : "Pending"]);
   });
 
-  const csvContent = rows.map((row) => row.map(escapeCsvCell).join(",")).join("\n");
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const blobUrl = URL.createObjectURL(blob);
-
-  const link = document.createElement("a");
-  link.setAttribute("href", blobUrl);
-  link.setAttribute("download", `QuickSplit-Summary-${Date.now()}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(blobUrl);
+  downloadCsvRows(rows, `QuickSplit-Summary-${Date.now()}.csv`);
 }

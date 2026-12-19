@@ -10,9 +10,18 @@ import {
   encodeSessionState,
   decodeSessionState,
   encodeSessionStateAsync,
-  decodeSessionStateAsync
+  decodeSessionStateAsync,
+  encodeTabState,
+  decodeTabState,
+  encodeTabStateAsync,
+  decodeTabStateAsync
 } from "../src/utils/shareLink.js";
 import { createRandomFriends, RANDOM_NAME_POOL } from "../src/constants/index.js";
+import {
+  aggregateTabBalances,
+  createDemoTripTab,
+  mergeBillIntoTab
+} from "../src/utils/tabs.js";
 
 let passes = 0;
 let fails = 0;
@@ -321,6 +330,88 @@ console.log("\n[Test Suite 10] Randomized Neutral Member Names:");
   const uniqueNames = new Set(roster.map((f) => f.name));
   assert(roster.length === 4 && uniqueNames.size === 4, "createRandomFriends(4) generates 4 unique random names");
   assert(roster[0].id === "p1" && roster[0].paid === true, "Preserves initial p1 id and paid state");
+}
+
+// Test 11: Multi-Bill Trip & Flatmate Tabs Ledger Engine
+console.log("\n[Test Suite 11] Multi-Bill Trip & Flatmate Tabs Ledger:");
+{
+  const demoTab = createDemoTripTab();
+  const initialSummary = aggregateTabBalances(demoTab);
+
+  assert(initialSummary.billCount === 4, "Demo trip contains 4 mixed equal & itemized bills");
+  assert(initialSummary.totalSpent === 8800, "Demo trip total spent equals 8800");
+  const netSum = roundCurrency(initialSummary.memberStats.reduce((sum, m) => sum + m.netBalance, 0));
+  assert(netSum === 0, "Sum of member net balances across multi-bill tab equals exact 0.00");
+  assert(!initialSummary.isFullySettled && initialSummary.settlements.length > 0, "Unsettled tab reports minimal transfers");
+
+  // Case-insensitive name fallback when merging a bill from History with different IDs
+  const historyImportedBill = {
+    id: "hist_b5",
+    title: "Ice Cream",
+    category: "Dining",
+    currency: "INR",
+    mode: "equal",
+    total: 400,
+    payerMode: "single",
+    singlePayerId: "hist_p2",
+    breakdown: [
+      { memberId: "hist_p1", name: "alex", share: 100, paid: 0 },
+      { memberId: "hist_p2", name: "MAYA", share: 100, paid: 400 },
+      { memberId: "hist_p3", name: "Jordan", share: 100, paid: 0 },
+      { memberId: "hist_p4", name: "Sam", share: 100, paid: 0 }
+    ]
+  };
+  const mergedTab = mergeBillIntoTab(demoTab, historyImportedBill);
+  assert(mergedTab.members.length === 4, "Case-insensitive name matching merges into existing 4 tab members without duplicates");
+  const mergedSummary = aggregateTabBalances(mergedTab);
+  assert(mergedSummary.totalSpent === 9200, "Merged bill updates totalSpent cleanly to 9200");
+
+  // Partial payment reduces remaining transfer amount cleanly
+  const firstTransfer = mergedSummary.settlements[0];
+  const partialTab = {
+    ...mergedTab,
+    recordedPayments: [
+      {
+        id: "pay_1",
+        fromId: firstTransfer.fromId,
+        toId: firstTransfer.toId,
+        amount: roundCurrency(firstTransfer.amount / 2),
+        createdAt: new Date().toISOString()
+      }
+    ]
+  };
+  const partialSummary = aggregateTabBalances(partialTab);
+  assert(!partialSummary.isFullySettled, "Partial recorded payment keeps tab unsettled until remaining debt cleared");
+
+  // Full recorded payments settle every transfer to 0
+  const allPayments = mergedSummary.settlements.map((s, idx) => ({
+    id: `pay_full_${idx}`,
+    fromId: s.fromId,
+    toId: s.toId,
+    amount: s.amount,
+    createdAt: new Date().toISOString()
+  }));
+  const settledTab = { ...mergedTab, recordedPayments: allPayments };
+  const settledSummary = aggregateTabBalances(settledTab);
+  assert(settledSummary.isFullySettled === true && settledSummary.settlements.length === 0, "Recording all transfers achieves isFullySettled === true");
+
+  // Share link #tab= round-trip (sync + async deflate-raw)
+  const syncTabEncoded = encodeTabState(settledTab);
+  const syncTabDecoded = decodeTabState(syncTabEncoded);
+  assert(
+    syncTabDecoded !== null &&
+      syncTabDecoded.name === "Goa Weekend" &&
+      syncTabDecoded.bills.length === 5 &&
+      syncTabDecoded.recordedPayments.length === allPayments.length,
+    "Sync encodeTabState/decodeTabState preserves tab bills and recordedPayments"
+  );
+
+  const asyncTabEncoded = await encodeTabStateAsync(settledTab);
+  const asyncTabDecoded = await decodeTabStateAsync(asyncTabEncoded);
+  assert(
+    asyncTabDecoded !== null && asyncTabDecoded.id === settledTab.id && asyncTabDecoded.bills.length === 5,
+    "Async deflate-raw encodeTabStateAsync/decodeTabStateAsync round-trips tab cleanly"
+  );
 }
 
 console.log("\n==========================================");

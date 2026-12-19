@@ -30,6 +30,8 @@ export function useSplitKeyboardShortcuts({
         onSelectTab("analytics");
       } else if (key === "4") {
         onSelectTab("history");
+      } else if (key === "5") {
+        onSelectTab("tabs");
       } else if (key === "c") {
         e.preventDefault();
         onCopySummary();

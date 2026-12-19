@@ -19,16 +19,21 @@ import {
   exportToCSV,
   getShareableUrlAsync,
   decodeSessionStateAsync,
+  getShareableTabUrlAsync,
+  decodeTabStateAsync,
   readStorage,
   writeStorage,
   readJsonStorage,
   writeJsonStorage,
-  createHistoryEntry
+  createHistoryEntry,
+  createBillSnapshotFromWorkspace,
+  createBillSnapshotFromHistory
 } from "./utils/index.js";
 
 import { useTheme } from "./hooks/useTheme";
 import { useAudioHaptics } from "./hooks/useAudioHaptics";
 import { useSplitKeyboardShortcuts } from "./hooks/useSplitKeyboardShortcuts";
+import { useTabs } from "./hooks/useTabs";
 
 import Navbar from "./components/Navbar";
 import SessionHeader from "./components/SessionHeader";
@@ -41,6 +46,7 @@ import ReceiptCard from "./components/ReceiptCard";
 import SettlementLedgerView from "./components/SettlementLedgerView";
 import AnalyticsView from "./components/AnalyticsView";
 import HistoryView from "./components/HistoryView";
+import TabsView from "./components/TabsView";
 import Footer from "./components/Footer";
 import BackToTop from "./components/BackToTop";
 
@@ -101,6 +107,22 @@ export default function App() {
   const [showSampleModal, setShowSampleModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [history, setHistory] = useState(() => readJsonStorage("quicksplit-history", []) || []);
+  const [qrOverride, setQrOverride] = useState(null);
+
+  const {
+    tabs,
+    activeTab,
+    setActiveTabId,
+    createTab,
+    loadDemoTab,
+    deleteTab,
+    addMemberToTab,
+    addBillToTab,
+    removeBillFromTab,
+    recordPayment,
+    undoRecordedPayment,
+    importSharedTab
+  } = useTabs();
 
   const billInputRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -111,12 +133,29 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToastMessage(""), 2800);
   }, []);
 
-  // Restore Shared Check Deep-Link on Initial Mount (supports z2 compressed, v2, and legacy v1 hashes)
+  // Restore Shared Check (#share=) or Shared Tab (#tab=) Deep-Link on Initial Mount
   useEffect(() => {
     let cancelled = false;
+    const hash = window.location.hash || "";
+
+    if (hash.startsWith("#tab=")) {
+      const tabCode = hash.slice("#tab=".length);
+      if (tabCode) {
+        decodeTabStateAsync(tabCode).then((restoredTab) => {
+          if (cancelled || !restoredTab) return;
+          importSharedTab(restoredTab);
+          setCurrentTab("tabs");
+          showToast(`Loaded shared tab: "${restoredTab.name}" ✨`);
+        });
+      }
+      return () => {
+        cancelled = true;
+      };
+    }
+
     let code = "";
-    if (window.location.hash.startsWith("#share=")) {
-      code = window.location.hash.slice("#share=".length);
+    if (hash.startsWith("#share=")) {
+      code = hash.slice("#share=".length);
     } else {
       const params = new URLSearchParams(window.location.search);
       code = params.get("share") || "";
@@ -157,7 +196,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [showToast]);
+  }, [showToast, importSharedTab]);
 
   useEffect(() => {
     writeStorage("quicksplit-currency", currency);
@@ -527,6 +566,177 @@ export default function App() {
     showToast("History cleared");
   }, [playBlipDown, showToast]);
 
+  const handleSaveWorkspaceToTab = useCallback(
+    (tabId) => {
+      if (activeSplit.total <= 0) {
+        showToast("Enter a bill amount before adding to a tab");
+        return;
+      }
+      const snapshot = createBillSnapshotFromWorkspace({
+        sessionTitle,
+        sessionCategory,
+        currency,
+        splitMode,
+        activeSplit,
+        partyWithShares,
+        payerMode,
+        singlePayerId: effectiveSinglePayerId
+      });
+      addBillToTab(tabId, snapshot);
+      playSuccessChime();
+      const targetName = tabs.find((t) => t.id === tabId)?.name || "Tab";
+      showToast(`Saved "${sessionTitle}" to ${targetName} 🧳`);
+    },
+    [
+      activeSplit,
+      sessionTitle,
+      sessionCategory,
+      currency,
+      splitMode,
+      partyWithShares,
+      payerMode,
+      effectiveSinglePayerId,
+      addBillToTab,
+      tabs,
+      playSuccessChime,
+      showToast
+    ]
+  );
+
+  const handleCreateTabAndSaveWorkspace = useCallback(
+    (tabName) => {
+      if (activeSplit.total <= 0) {
+        showToast("Enter a bill amount before creating a tab");
+        return;
+      }
+      const created = createTab({
+        name: tabName,
+        category: sessionCategory === "Utilities" ? "Flatmates" : sessionCategory,
+        currency,
+        members: friends
+      });
+      const snapshot = createBillSnapshotFromWorkspace({
+        sessionTitle,
+        sessionCategory,
+        currency,
+        splitMode,
+        activeSplit,
+        partyWithShares,
+        payerMode,
+        singlePayerId: effectiveSinglePayerId
+      });
+      addBillToTab(created.id, snapshot);
+      playSuccessChime();
+      showToast(`Created "${created.name}" and added "${sessionTitle}" 🧳`);
+    },
+    [
+      activeSplit,
+      createTab,
+      sessionCategory,
+      currency,
+      friends,
+      sessionTitle,
+      splitMode,
+      partyWithShares,
+      payerMode,
+      effectiveSinglePayerId,
+      addBillToTab,
+      playSuccessChime,
+      showToast
+    ]
+  );
+
+  const handleAddHistoryToTab = useCallback(
+    (historyItem, tabId) => {
+      const snapshot = createBillSnapshotFromHistory(historyItem);
+      addBillToTab(tabId, snapshot);
+      playSuccessChime();
+      const targetName = tabs.find((t) => t.id === tabId)?.name || "Tab";
+      showToast(`Added "${snapshot.title}" to ${targetName} 🧳`);
+    },
+    [addBillToTab, tabs, playSuccessChime, showToast]
+  );
+
+  const handleCreateTabFromHistory = useCallback(
+    (historyItem, tabName) => {
+      const snapshot = createBillSnapshotFromHistory(historyItem);
+      const created = createTab({
+        name: tabName,
+        category: historyItem.category === "Utilities" ? "Flatmates" : historyItem.category || "Travel",
+        currency: snapshot.currency,
+        members: snapshot.breakdown.map((b) => ({ id: b.memberId, name: b.name, color: b.color }))
+      });
+      addBillToTab(created.id, snapshot);
+      playSuccessChime();
+      showToast(`Created "${created.name}" with "${snapshot.title}" 🧳`);
+    },
+    [createTab, addBillToTab, playSuccessChime, showToast]
+  );
+
+  const handleLoadTabBillIntoCalc = useCallback(
+    (bill, tabMembers = []) => {
+      setSessionTitle(bill.title || "Bill Split");
+      setSessionCategory(bill.category || "Dining");
+      setCurrency(CURRENCIES[bill.currency] ? bill.currency : DEFAULT_CURRENCY);
+      setSplitMode(bill.mode === "itemized" ? "itemized" : "equal");
+      setDiscountVal(0);
+      setTaxPercent(0);
+      setTipPercent(0);
+      setIsCustomTip(false);
+      setCustomTipInput("");
+      setRoundUp(false);
+
+      const roster = (bill.breakdown && bill.breakdown.length > 0 ? bill.breakdown : tabMembers).map((entry, idx) => {
+        const memMeta = tabMembers.find((m) => m.id === entry.memberId) || {};
+        return {
+          id: entry.memberId || entry.id || `p_${idx + 1}`,
+          name: entry.name || memMeta.name || `Member ${idx + 1}`,
+          color: memMeta.color || DEFAULT_FRIENDS[idx % DEFAULT_FRIENDS.length].color,
+          paid: Number(entry.paid) > 0,
+          paidAmount: Number(entry.paid) || 0
+        };
+      });
+
+      if (roster.length > 0) {
+        setFriends(roster);
+        setSinglePayerId(bill.singlePayerId || roster[0].id);
+      }
+      setPayerMode(bill.payerMode === "multiple" ? "multiple" : "single");
+
+      if (bill.mode === "itemized") {
+        setItems([
+          {
+            id: `item_${Date.now()}`,
+            name: bill.title || "Tab Bill",
+            price: String(bill.total || 0),
+            sharedBy: roster.map((r) => r.id)
+          }
+        ]);
+      } else {
+        setBillInput(String(bill.total || ""));
+      }
+
+      setCurrentTab("calc");
+      showToast(`Loaded "${bill.title}" into Calculator`);
+    },
+    [showToast]
+  );
+
+  const handleShareTab = useCallback(
+    async (tab) => {
+      playTick();
+      const url = await getShareableTabUrlAsync(tab);
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(url).then(() => {
+          showToast(`Shareable link for "${tab.name}" copied! 🧳`);
+        });
+      } else {
+        showToast("Link: " + url);
+      }
+    },
+    [playTick, showToast]
+  );
+
   useSplitKeyboardShortcuts({
     onSelectTab: setCurrentTab,
     onCopySummary: handleCopySummary,
@@ -612,6 +822,9 @@ export default function App() {
             currency={currency}
             totalCheck={activeSplit.total}
             peopleCount={friends.length}
+            tabs={tabs}
+            onSaveToExistingTab={handleSaveWorkspaceToTab}
+            onCreateTabAndSave={handleCreateTabAndSaveWorkspace}
             onOpenSmartPaste={() => setShowSmartPasteModal(true)}
             onOpenSampleReceipts={() => setShowSampleModal(true)}
             onShareLink={handleShareLink}
@@ -812,10 +1025,38 @@ export default function App() {
           {currentTab === "history" && (
             <HistoryView
               history={history}
+              tabs={tabs}
+              onAddHistoryToExistingTab={handleAddHistoryToTab}
+              onCreateTabFromHistory={handleCreateTabFromHistory}
               onRestoreSplit={handleRestoreHistory}
               onDeleteSplit={handleDeleteHistory}
               onClearHistory={handleClearAllHistory}
               currency={currency}
+              showToast={showToast}
+              playTick={playTick}
+            />
+          )}
+
+          {currentTab === "tabs" && (
+            <TabsView
+              tabs={tabs}
+              activeTab={activeTab}
+              setActiveTabId={setActiveTabId}
+              onCreateTab={createTab}
+              onLoadDemoTab={loadDemoTab}
+              onDeleteTab={deleteTab}
+              onAddMember={addMemberToTab}
+              onRemoveBill={removeBillFromTab}
+              onRecordPayment={recordPayment}
+              onUndoPayment={undoRecordedPayment}
+              onLoadBillIntoCalc={handleLoadTabBillIntoCalc}
+              onShareTab={handleShareTab}
+              onOpenQRForAmount={(amount, tabCurr, label) => {
+                setQrOverride({ amount, currency: tabCurr, label });
+                setShowQRModal(true);
+              }}
+              currentFriends={friends}
+              defaultCurrency={currency}
               showToast={showToast}
               playTick={playTick}
             />
@@ -833,10 +1074,14 @@ export default function App() {
 
       <UpiModal
         isOpen={showQRModal}
-        onClose={() => setShowQRModal(false)}
-        amount={qrDefaultAmount}
-        currency={currency}
-        partyWithShares={partyWithShares}
+        onClose={() => {
+          setShowQRModal(false);
+          setQrOverride(null);
+        }}
+        amount={qrOverride ? qrOverride.amount : qrDefaultAmount}
+        currency={qrOverride ? qrOverride.currency : currency}
+        contextLabel={qrOverride ? qrOverride.label : ""}
+        partyWithShares={qrOverride ? [] : partyWithShares}
         showToast={showToast}
         playTick={playTick}
       />

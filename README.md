@@ -6,11 +6,11 @@ A bespoke, high-precision financial expense suite and tactical bill calculator e
 
 ## 🎯 Architectural Arrangement & Workspace Design
 
-Unlike generic AI-generated landing pages or standard card templates with soft purple gradients, **QuickSplit Pro** is designed like an authentic, high-utility financial operations terminal organized into a **3-Zone Tactical Workspace** across 4 dedicated views:
+Unlike generic AI-generated landing pages or standard card templates with soft purple gradients, **QuickSplit Pro** is designed like an authentic, high-utility financial operations terminal organized into a **3-Zone Tactical Workspace** across 5 dedicated views:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ QUICKSPLIT PRO  [Dinner with Team]   [01 Calc] [02 Settle] [03 Audit] [04 Log]│
+│ QUICKSPLIT PRO  [Dinner with Team] [01 Calc][02 Settle][03 Audit][04 Log][05 Tabs]│
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ LIVE TICKER: [SUB: ₹2,400] | [TAX+TIP: +₹360] | [TOTAL: ₹2,760] | [CREW: 4] │
 └─────────────────────────────────────────────────────────────────────────────┘
@@ -98,6 +98,8 @@ Quicksplit/
 │   │   ├── SettlementLedgerView.jsx    # "Who Owes Whom" balance matrix & debt minimizer
 │   │   ├── AnalyticsView.jsx           # Financial audit analytics, segmented bar & audit spreadsheet
 │   │   ├── HistoryView.jsx             # Local archives ledger with search & 1-click restore
+│   │   ├── TabsView.jsx                # Multi-bill Trip & Flatmate Tabs running ledger
+│   │   ├── TabPickerPopover.jsx        # Save-to-Tab selector & inline tab creator popover
 │   │   ├── SettlementModal.jsx         # Quick settlement dialog
 │   │   ├── SmartPasteModal.jsx         # Smart receipt bill text parser modal
 │   │   ├── SampleReceiptsModal.jsx     # Preset dining scenarios loader modal
@@ -108,17 +110,19 @@ Quicksplit/
 │   ├── hooks/                  # Custom React hooks
 │   │   ├── useAudioHaptics.js          # Musical synthesizer chimes & click haptics
 │   │   ├── useSplitKeyboardShortcuts.js# Global workspace keyboard shortcut listener
+│   │   ├── useTabs.js                  # LocalStorage multi-bill trip/flatmate tabs manager
 │   │   └── useTheme.js                 # High-contrast dark/light synchronization
 │   ├── utils/                  # Mathematical engines & utilities
 │   │   ├── index.js                    # Clean barrel export for all client utilities
 │   │   ├── currency.js                 # Intl.NumberFormat currency & tip percentage formatters
 │   │   ├── math.js                     # Equal and itemized math with largest-remainder cent reconciliation
 │   │   ├── settlement.js               # Payer balance builder & multi-payer debt minimization algorithm
+│   │   ├── tabs.js                     # Multi-bill tab aggregation, WhatsApp & CSV exporters
 │   │   ├── parser.js                   # Smart receipt parser (`parseReceiptDetails` & `parseReceiptText`)
 │   │   ├── receipt.js                  # Monospace receipt summary & settlement plan formatter
 │   │   ├── csv.js                      # RFC-4180 Blob spreadsheet exporter
 │   │   ├── storage.js                  # Safe localStorage persistence & history entry helpers
-│   │   └── shareLink.js                # UTF-8 URL-safe Base64 / deflate-raw session encoder & v1/v2 decoder
+│   │   └── shareLink.js                # UTF-8 URL-safe Base64 / deflate-raw session & #tab= encoder/decoder
 │   ├── constants/              # Application constants, currencies & presets
 │   │   └── index.js                    # Currencies, presets, and Craft Studio color palette
 │   ├── index.css               # Tailwind CSS v4, hard shadows & thermal tear clip-path
@@ -136,6 +140,7 @@ Quicksplit/
 | `2` | Switch to **Settlements** view |
 | `3` | Switch to **Analytics** view |
 | `4` | Switch to **Saved Bills** view |
+| `5` | Switch to **05 Tabs** (Multi-bill Trip & Flatmate ledger) view |
 | `M` | Toggle split mode (`Equal` ⇄ `Itemized`) |
 | `T` | Toggle Dark / Light theme |
 | `C` | Instant Copy formatted receipt summary (with confetti) |

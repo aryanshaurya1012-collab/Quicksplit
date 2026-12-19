@@ -10,7 +10,7 @@ export default function Footer({ onSelectTab, onOpenHelp, playTick }) {
         <div className="flex justify-center mb-6">
           <div className="inline-flex items-center flex-wrap justify-center gap-2 sm:gap-4 px-4 py-2 rounded-full bg-[#f5f2eb] dark:bg-[#15171c] border-2 border-[#1c1917] dark:border-[#2e323b] text-[11px] font-bold text-[#645f57] dark:text-[#a39cae] shadow-hard-sm">
             <span className="text-[#e05332] uppercase tracking-wider text-[10px]">Shortcuts:</span>
-            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e2129] border border-[#ded8cb] dark:border-[#2e323b] text-[#1c1917] dark:text-[#f5f2eb]">1-4</kbd> Views</span>
+            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e2129] border border-[#ded8cb] dark:border-[#2e323b] text-[#1c1917] dark:text-[#f5f2eb]">1-5</kbd> Views</span>
             <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e2129] border border-[#ded8cb] dark:border-[#2e323b] text-[#1c1917] dark:text-[#f5f2eb]">C</kbd> Copy</span>
             <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e2129] border border-[#ded8cb] dark:border-[#2e323b] text-[#1c1917] dark:text-[#f5f2eb]">S</kbd> Save</span>
             <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e2129] border border-[#ded8cb] dark:border-[#2e323b] text-[#1c1917] dark:text-[#f5f2eb]">T</kbd> Theme</span>
@@ -65,6 +65,15 @@ export default function Footer({ onSelectTab, onOpenHelp, playTick }) {
               className="hover:text-[#e05332] dark:hover:text-[#f97316] cursor-pointer transition-colors"
             >
               Saved
+            </button>
+            <button
+              onClick={() => {
+                playTick?.();
+                onSelectTab("tabs");
+              }}
+              className="hover:text-[#e05332] dark:hover:text-[#f97316] cursor-pointer transition-colors"
+            >
+              Tabs
             </button>
             <button
               onClick={() => {

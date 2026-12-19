@@ -2,7 +2,7 @@ import React from "react";
 import { X, Keyboard, ShieldCheck, Calculator, HelpCircle } from "lucide-react";
 
 const SHORTCUTS = [
-  { key: "1 - 4", desc: "Switch view tabs" },
+  { key: "1 - 5", desc: "Switch view tabs (incl. 05 Tabs)" },
   { key: "M", desc: "Toggle Equal / Itemized mode" },
   { key: "C", desc: "Copy receipt summary" },
   { key: "S", desc: "Save to local history" },

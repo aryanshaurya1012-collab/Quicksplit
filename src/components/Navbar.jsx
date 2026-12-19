@@ -13,7 +13,8 @@ import {
   Menu,
   X,
   ChevronDown,
-  Divide
+  Divide,
+  Layers
 } from "lucide-react";
 import { CURRENCIES } from "../constants/index.js";
 
@@ -36,7 +37,8 @@ export default function Navbar({
     { id: "calc", label: "01 Calculator", icon: Calculator },
     { id: "settle", label: "02 Settlements", icon: Handshake },
     { id: "analytics", label: "03 Analytics", icon: BarChart3 },
-    { id: "history", label: "04 Saved Bills", icon: History }
+    { id: "history", label: "04 Saved Bills", icon: History },
+    { id: "tabs", label: "05 Tabs", icon: Layers }
   ];
 
   const handleTabSelect = (tabId) => {
@@ -67,7 +69,7 @@ export default function Navbar({
         </div>
 
         {/* Center: Segmented Dock */}
-        <nav className="hidden md:flex items-center p-1 rounded-lg bg-[#ede7dc] dark:bg-[#15171c] border-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard-sm">
+        <nav className="hidden lg:flex items-center p-1 rounded-lg bg-[#ede7dc] dark:bg-[#15171c] border-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard-sm">
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = currentTab === tab.id;
@@ -160,7 +162,7 @@ export default function Navbar({
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle mobile navigation"
-            className="md:hidden p-2 rounded-lg bg-[#ffffff] dark:bg-[#15171c] text-[#1c1917] dark:text-[#f5f2eb] border-2 border-[#1c1917] dark:border-[#2e323b] cursor-pointer shadow-hard-sm"
+            className="lg:hidden p-2 rounded-lg bg-[#ffffff] dark:bg-[#15171c] text-[#1c1917] dark:text-[#f5f2eb] border-2 border-[#1c1917] dark:border-[#2e323b] cursor-pointer shadow-hard-sm"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
@@ -170,7 +172,7 @@ export default function Navbar({
 
       {/* Mobile Drawer Navigation */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-[#e3ded4] dark:border-white/10 bg-[#f5f2eb] dark:bg-[#0f1115] px-4 py-3 space-y-1">
+        <div className="lg:hidden border-t border-[#e3ded4] dark:border-white/10 bg-[#f5f2eb] dark:bg-[#0f1115] px-4 py-3 space-y-1">
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = currentTab === tab.id;

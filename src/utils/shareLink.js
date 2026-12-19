@@ -216,3 +216,175 @@ export async function getShareableUrlAsync(state) {
   url.hash = `share=${code}`;
   return url.toString();
 }
+
+function buildCompactTabPayload(tab) {
+  return {
+    tv: 2,
+    id: tab.id,
+    n: tab.name || "Shared Tab",
+    cat: tab.category || "Travel",
+    cur: CURRENCIES[tab.currency] ? tab.currency : DEFAULT_CURRENCY,
+    ca: tab.createdAt || new Date().toISOString(),
+    m: (tab.members || []).map((mem, idx) => ({
+      id: mem.id,
+      n: mem.name,
+      c: mem.color || AVATAR_COLORS[idx % AVATAR_COLORS.length],
+      u: mem.upiId || ""
+    })),
+    b: (tab.bills || []).map((bill) => ({
+      id: bill.id,
+      t: bill.title,
+      cat: bill.category || "Dining",
+      ca: bill.createdAt,
+      cur: bill.currency || tab.currency || DEFAULT_CURRENCY,
+      m: bill.mode || "equal",
+      tot: Number(bill.total) || 0,
+      pm: bill.payerMode === "multiple" ? "multiple" : "single",
+      sp: bill.singlePayerId || "",
+      bd: (bill.breakdown || []).map((br) => ({
+        id: br.memberId,
+        n: br.name,
+        s: Number(br.share) || 0,
+        p: Number(br.paid) || 0
+      }))
+    })),
+    rp: (tab.recordedPayments || []).map((rp) => ({
+      id: rp.id,
+      f: rp.fromId,
+      t: rp.toId,
+      a: Number(rp.amount) || 0,
+      ca: rp.createdAt,
+      no: rp.note || ""
+    }))
+  };
+}
+
+function normalizeDecodedTabPayload(payload) {
+  if (!payload || typeof payload !== "object" || !payload.n) return null;
+
+  return {
+    id: payload.id || `tab_${Date.now()}`,
+    name: payload.n,
+    category: payload.cat || "Travel",
+    currency: CURRENCIES[payload.cur] ? payload.cur : DEFAULT_CURRENCY,
+    createdAt: payload.ca || new Date().toISOString(),
+    members: Array.isArray(payload.m)
+      ? payload.m.map((mem, idx) => ({
+          id: mem.id || `m_${idx + 1}`,
+          name: mem.n || `Member ${idx + 1}`,
+          color: mem.c || AVATAR_COLORS[idx % AVATAR_COLORS.length],
+          upiId: mem.u || ""
+        }))
+      : [],
+    bills: Array.isArray(payload.b)
+      ? payload.b.map((bill, idx) => ({
+          id: bill.id || `bill_${idx + 1}`,
+          title: bill.t || "Bill",
+          category: bill.cat || "Dining",
+          createdAt: bill.ca || new Date().toISOString(),
+          currency: CURRENCIES[bill.cur] ? bill.cur : DEFAULT_CURRENCY,
+          mode: bill.m === "itemized" ? "itemized" : "equal",
+          total: Number(bill.tot) || 0,
+          payerMode: bill.pm === "multiple" ? "multiple" : "single",
+          singlePayerId: bill.sp || "",
+          breakdown: Array.isArray(bill.bd)
+            ? bill.bd.map((br) => ({
+                memberId: br.id,
+                name: br.n,
+                share: Number(br.s) || 0,
+                paid: Number(br.p) || 0
+              }))
+            : []
+        }))
+      : [],
+    recordedPayments: Array.isArray(payload.rp)
+      ? payload.rp.map((rp, idx) => ({
+          id: rp.id || `pay_${idx + 1}`,
+          fromId: rp.f,
+          toId: rp.t,
+          amount: Number(rp.a) || 0,
+          createdAt: rp.ca || new Date().toISOString(),
+          note: rp.no || ""
+        }))
+      : []
+  };
+}
+
+export function encodeTabState(tab) {
+  try {
+    const jsonStr = JSON.stringify(buildCompactTabPayload(tab));
+    return bytesToBase64Url(textEncoder.encode(jsonStr));
+  } catch (err) {
+    console.error("Failed to encode tab state", err);
+    return null;
+  }
+}
+
+export function decodeTabState(encodedStr) {
+  try {
+    if (!encodedStr || typeof encodedStr !== "string") return null;
+    const trimmed = encodedStr.trim();
+    if (!trimmed || trimmed.startsWith("zt2.")) return null;
+
+    const bytes = base64UrlToBytes(trimmed);
+    const jsonStr = textDecoder.decode(bytes);
+    return normalizeDecodedTabPayload(JSON.parse(jsonStr));
+  } catch (err) {
+    console.warn("Failed to decode tab state", err);
+    return null;
+  }
+}
+
+export async function encodeTabStateAsync(tab) {
+  const jsonStr = JSON.stringify(buildCompactTabPayload(tab));
+  const rawBytes = textEncoder.encode(jsonStr);
+
+  if (typeof CompressionStream === "function") {
+    try {
+      const stream = new Blob([rawBytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+      const compressedBytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      const compressedCode = `zt2.${bytesToBase64Url(compressedBytes)}`;
+      const uncompressedCode = bytesToBase64Url(rawBytes);
+      return compressedCode.length < uncompressedCode.length ? compressedCode : uncompressedCode;
+    } catch {
+      return bytesToBase64Url(rawBytes);
+    }
+  }
+
+  return bytesToBase64Url(rawBytes);
+}
+
+export async function decodeTabStateAsync(encodedStr) {
+  try {
+    if (!encodedStr || typeof encodedStr !== "string") return null;
+    const trimmed = encodedStr.trim();
+
+    if (trimmed.startsWith("zt2.") && typeof DecompressionStream === "function") {
+      const compressedBytes = base64UrlToBytes(trimmed.slice(4));
+      const stream = new Blob([compressedBytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      const decompressedText = await new Response(stream).text();
+      return normalizeDecodedTabPayload(JSON.parse(decompressedText));
+    }
+
+    return decodeTabState(trimmed);
+  } catch (err) {
+    console.warn("Failed to decode compressed tab state", err);
+    return null;
+  }
+}
+
+export function getShareableTabUrl(tab) {
+  const code = encodeTabState(tab);
+  if (!code) return window.location.href;
+  const url = new URL(window.location.href);
+  url.hash = `tab=${code}`;
+  return url.toString();
+}
+
+export async function getShareableTabUrlAsync(tab) {
+  const code = await encodeTabStateAsync(tab);
+  if (!code) return window.location.href;
+  const url = new URL(window.location.href);
+  url.hash = `tab=${code}`;
+  return url.toString();
+}

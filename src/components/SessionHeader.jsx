@@ -8,9 +8,11 @@ import {
   FileText,
   Edit2,
   Check,
-  Users
+  Users,
+  Layers
 } from "lucide-react";
 import { formatCurrency } from "../utils/currency.js";
+import TabPickerPopover from "./TabPickerPopover.jsx";
 
 const CATEGORIES = [
   { id: "Dining", label: "Dining & Drinks" },
@@ -29,6 +31,9 @@ export default function SessionHeader({
   currency,
   totalCheck,
   peopleCount,
+  tabs = [],
+  onSaveToExistingTab,
+  onCreateTabAndSave,
   onOpenSmartPaste,
   onOpenSampleReceipts,
   onShareLink,
@@ -37,6 +42,7 @@ export default function SessionHeader({
 }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [tempTitle, setTempTitle] = useState(sessionTitle);
+  const [showTabPicker, setShowTabPicker] = useState(false);
 
   const handleSaveTitle = () => {
     if (tempTitle.trim()) {
@@ -169,6 +175,29 @@ export default function SessionHeader({
               <FileText className="w-3.5 h-3.5 text-[#0d9488]" />
               <span className="hidden sm:inline">Smart Paste</span>
             </button>
+
+            <div className="relative">
+              <button
+                onClick={() => {
+                  playTick();
+                  setShowTabPicker((prev) => !prev);
+                }}
+                className="px-2.5 py-2 rounded-lg bg-[#ffffff] hover:bg-[#f5f2eb] dark:bg-[#1e2129] dark:hover:bg-white/10 text-xs font-mono font-bold text-[#1c1917] dark:text-[#f5f2eb] border-2 border-[#1c1917] dark:border-[#2e323b] transition-all cursor-pointer flex items-center gap-1 shadow-hard-sm active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
+                title="Save current bill into a Trip or Flatmate Tab"
+              >
+                <Layers className="w-3.5 h-3.5 text-[#0d9488]" />
+                <span className="hidden sm:inline">Save to Tab</span>
+              </button>
+
+              {showTabPicker && (
+                <TabPickerPopover
+                  tabs={tabs}
+                  onSelectTab={(tabId) => onSaveToExistingTab?.(tabId)}
+                  onCreateAndSave={(tabName) => onCreateTabAndSave?.(tabName)}
+                  onClose={() => setShowTabPicker(false)}
+                />
+              )}
+            </div>
 
             <button
               onClick={() => {

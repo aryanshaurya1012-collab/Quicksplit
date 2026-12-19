@@ -11,6 +11,7 @@ export default function UpiModal({
   onClose,
   amount,
   currency = "INR",
+  contextLabel = "",
   partyWithShares = [],
   showToast,
   playTick
@@ -153,6 +154,9 @@ export default function UpiModal({
 
         <div className="text-xs font-mono font-bold text-[#1c1917] dark:text-[#f5f2eb] mb-4">
           Requesting {formatCurrency(activeAmount, currency)}
+          {contextLabel && (
+            <span className="block text-[11px] text-[#0d9488] mt-0.5">{contextLabel}</span>
+          )}
         </div>
 
         <button

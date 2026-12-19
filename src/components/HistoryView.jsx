@@ -6,13 +6,18 @@ import {
   Search,
   Calendar,
   Users,
-  FolderOpen
+  FolderOpen,
+  Layers
 } from "lucide-react";
 import { formatCurrency } from "../utils/currency.js";
 import { exportToCSV } from "../utils/csv.js";
+import TabPickerPopover from "./TabPickerPopover.jsx";
 
 export default function HistoryView({
   history,
+  tabs = [],
+  onAddHistoryToExistingTab,
+  onCreateTabFromHistory,
   onRestoreSplit,
   onDeleteSplit,
   onClearHistory,
@@ -21,6 +26,7 @@ export default function HistoryView({
   playTick
 }) {
   const [searchQuery, setSearchQuery] = useState("");
+  const [openTabPickerId, setOpenTabPickerId] = useState(null);
 
   const filteredHistory = history.filter((item) => {
     if (!searchQuery.trim()) return true;
@@ -60,7 +66,7 @@ export default function HistoryView({
           </span>
           <h2 className="text-2xl sm:text-3xl font-black font-heading tracking-tight">Saved Checks History</h2>
           <p className="text-xs text-[#756f68] dark:text-[#a39cae] mt-1">
-            Previous splits saved securely in your browser's private local storage.
+            Previous splits saved securely in your browser&apos;s private local storage.
           </p>
         </div>
 
@@ -98,7 +104,7 @@ export default function HistoryView({
           <FolderOpen className="w-10 h-10 text-[#756f68] mx-auto mb-3" />
           <h3 className="font-extrabold text-base mb-1">No Saved Bills Yet</h3>
           <p className="text-xs text-[#756f68] max-w-sm mx-auto">
-            Bills you calculate and save will appear here for 1-click restore.
+            Bills you calculate and save will appear here for 1-click restore or grouping into Tabs.
           </p>
         </div>
       ) : (
@@ -106,10 +112,12 @@ export default function HistoryView({
           {filteredHistory.map((item) => {
             const itemMode = item.mode || item.splitMode || "equal";
             const peopleCount = item.people || item.friends?.length || item.peopleCount || 1;
+            const isTabPickerOpen = openTabPickerId === item.id;
+
             return (
               <div
                 key={item.id}
-                className="bg-[#ffffff] dark:bg-[#15171c] rounded-xl border-2 border-[#1c1917] dark:border-[#2e323b] p-4 shadow-hard hover:shadow-hard-lg transition-all flex flex-col justify-between group font-mono"
+                className="bg-[#ffffff] dark:bg-[#15171c] rounded-xl border-2 border-[#1c1917] dark:border-[#2e323b] p-4 shadow-hard hover:shadow-hard-lg transition-all flex flex-col justify-between group font-mono relative"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -156,6 +164,31 @@ export default function HistoryView({
                     <RotateCcw className="w-3.5 h-3.5" />
                     Restore
                   </button>
+
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTick();
+                        setOpenTabPickerId(isTabPickerOpen ? null : item.id);
+                      }}
+                      className="py-1.5 px-2 rounded-lg bg-[#0d9488]/10 hover:bg-[#0d9488]/20 text-[#0d9488] border border-[#0d9488]/30 font-bold text-xs transition-colors cursor-pointer flex items-center gap-1"
+                      title="Add this bill to a Trip or Flatmate Tab"
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      To Tab
+                    </button>
+
+                    {isTabPickerOpen && (
+                      <TabPickerPopover
+                        tabs={tabs}
+                        onSelectTab={(tabId) => onAddHistoryToExistingTab?.(item, tabId)}
+                        onCreateAndSave={(tabName) => onCreateTabFromHistory?.(item, tabName)}
+                        onClose={() => setOpenTabPickerId(null)}
+                      />
+                    )}
+                  </div>
+
                   <button
                     onClick={() => handleExportSavedCSV(item)}
                     className="p-1.5 rounded-lg bg-[#f5f2eb] hover:bg-[#ede7dc] dark:bg-white/5 dark:hover:bg-white/10 text-[#756f68] transition-colors cursor-pointer border border-[#ded8cb] dark:border-white/10"
