@@ -6,7 +6,8 @@ import {
   CURRENCIES,
   DEFAULT_CURRENCY,
   TIP_PRESETS,
-  DEFAULT_FRIENDS
+  DEFAULT_FRIENDS,
+  createRandomFriends
 } from "./constants/index.js";
 import {
   formatCurrency,
@@ -87,9 +88,9 @@ export default function App() {
   const [taxPercent, setTaxPercent] = useState(0);
 
   // Single Source of Truth for Participants & Payer State
-  const [friends, setFriends] = useState(DEFAULT_FRIENDS);
+  const [friends, setFriends] = useState(() => createRandomFriends(4));
   const [payerMode, setPayerMode] = useState("single");
-  const [singlePayerId, setSinglePayerId] = useState(DEFAULT_FRIENDS[0].id);
+  const [singlePayerId, setSinglePayerId] = useState("p1");
   const [items, setItems] = useState(DEFAULT_ITEMS);
 
   // Dialog & Feedback State
@@ -416,9 +417,10 @@ export default function App() {
     setPayerMode("single");
 
     if (splitMode === "equal") {
+      const freshFriends = createRandomFriends(4);
       setBillInput("");
-      setFriends(DEFAULT_FRIENDS);
-      setSinglePayerId(DEFAULT_FRIENDS[0].id);
+      setFriends(freshFriends);
+      setSinglePayerId(freshFriends[0].id);
       showToast("Equal split reset to defaults");
       billInputRef.current?.focus();
     } else {

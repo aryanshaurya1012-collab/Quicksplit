@@ -26,12 +26,23 @@ export const QUICK_ADD_AMOUNTS = {
   AED: [20, 50, 100, 200]
 };
 
-// Craft Studio Palette: Terracotta, Forest Teal, Warm Ochre, Cobalt Ink
-export const DEFAULT_FRIENDS = [
-  { id: "p1", name: "You", color: "#e05332", paid: true, paidAmount: 0 },
-  { id: "p2", name: "Aryan", color: "#0d9488", paid: false, paidAmount: 0 },
-  { id: "p3", name: "Rakesh", color: "#d97706", paid: false, paidAmount: 0 },
-  { id: "p4", name: "Priya", color: "#2563eb", paid: false, paidAmount: 0 }
+export const RANDOM_NAME_POOL = [
+  "Alex",
+  "Maya",
+  "Jordan",
+  "Sam",
+  "Liam",
+  "Chloe",
+  "Noah",
+  "Zara",
+  "Leo",
+  "Elena",
+  "Kai",
+  "Nora",
+  "Owen",
+  "Ruby",
+  "Milo",
+  "Iris"
 ];
 
 export const AVATAR_COLORS = [
@@ -45,4 +56,38 @@ export const AVATAR_COLORS = [
   "#334155", // Slate Ink
   "#b91c1c", // Brick Red
   "#78350f"  // Warm Walnut
+];
+
+function shuffleArray(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export function pickRandomUnusedName(existingFriends = [], indexFallback = 0) {
+  const used = new Set(existingFriends.map((f) => String(f.name || "").toLowerCase()));
+  const available = shuffleArray(RANDOM_NAME_POOL).filter((n) => !used.has(n.toLowerCase()));
+  return available[0] || `Member ${indexFallback + 1}`;
+}
+
+export function createRandomFriends(count = 4) {
+  const picked = shuffleArray(RANDOM_NAME_POOL);
+  return Array.from({ length: count }, (_, i) => ({
+    id: `p${i + 1}`,
+    name: picked[i] || `Member ${i + 1}`,
+    color: AVATAR_COLORS[i % AVATAR_COLORS.length],
+    paid: i === 0,
+    paidAmount: 0
+  }));
+}
+
+// Deterministic fallback roster (zero personal/local names)
+export const DEFAULT_FRIENDS = [
+  { id: "p1", name: "Alex", color: "#e05332", paid: true, paidAmount: 0 },
+  { id: "p2", name: "Maya", color: "#0d9488", paid: false, paidAmount: 0 },
+  { id: "p3", name: "Jordan", color: "#d97706", paid: false, paidAmount: 0 },
+  { id: "p4", name: "Sam", color: "#2563eb", paid: false, paidAmount: 0 }
 ];

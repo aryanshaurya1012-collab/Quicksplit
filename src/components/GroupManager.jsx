@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
-import { Users, Minus, Plus, UserPlus, Check, X, Sparkles } from "lucide-react";
-import { AVATAR_COLORS } from "../constants/index.js";
+import { Users, Minus, Plus, UserPlus, Check, X, Sparkles, Shuffle } from "lucide-react";
+import { AVATAR_COLORS, pickRandomUnusedName, RANDOM_NAME_POOL } from "../constants/index.js";
 
 function pruneRemovedFriendsFromItems(items, activeFriendIds) {
   const validSet = new Set(activeFriendIds);
@@ -38,7 +38,7 @@ export default function GroupManager({
       for (let i = friends.length; i < target; i++) {
         nextFriends.push({
           id: `p_${Date.now()}_${i}`,
-          name: `Person ${i + 1}`,
+          name: pickRandomUnusedName(nextFriends, i),
           color: AVATAR_COLORS[i % AVATAR_COLORS.length],
           paid: false,
           paidAmount: 0
@@ -55,9 +55,25 @@ export default function GroupManager({
     }
   };
 
+  const handleRandomizeNames = () => {
+    playTick();
+    const shuffled = [...RANDOM_NAME_POOL];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    setFriends((prev) =>
+      prev.map((f, idx) => ({
+        ...f,
+        name: shuffled[idx] || `Member ${idx + 1}`
+      }))
+    );
+    showToast("Randomized member names");
+  };
+
   const handleAddCustomFriend = (e) => {
     e.preventDefault();
-    const name = newFriendName.trim() || `Person ${friends.length + 1}`;
+    const name = newFriendName.trim() || pickRandomUnusedName(friends, friends.length);
     if (friends.length >= 20) {
       showToast("Maximum 20 people allowed");
       return;
@@ -163,17 +179,28 @@ export default function GroupManager({
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setShowAddFriend(!showAddFriend);
-            setTimeout(() => addFriendInputRef.current?.focus(), 50);
-          }}
-          className="text-xs font-mono font-bold text-[#e05332] hover:underline flex items-center gap-1 cursor-pointer"
-        >
-          <UserPlus className="w-3.5 h-3.5" />
-          {showAddFriend ? "Cancel" : "+ Add Member"}
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={handleRandomizeNames}
+            className="text-xs font-mono font-bold text-[#0d9488] hover:underline flex items-center gap-1 cursor-pointer"
+            title="Assign random names"
+          >
+            <Shuffle className="w-3.5 h-3.5" />
+            Shuffle
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowAddFriend(!showAddFriend);
+              setTimeout(() => addFriendInputRef.current?.focus(), 50);
+            }}
+            className="text-xs font-mono font-bold text-[#e05332] hover:underline flex items-center gap-1 cursor-pointer"
+          >
+            <UserPlus className="w-3.5 h-3.5" />
+            {showAddFriend ? "Cancel" : "+ Add Member"}
+          </button>
+        </div>
       </div>
 
       {/* Inline Add Person Form */}

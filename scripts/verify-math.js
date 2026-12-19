@@ -12,6 +12,7 @@ import {
   encodeSessionStateAsync,
   decodeSessionStateAsync
 } from "../src/utils/shareLink.js";
+import { createRandomFriends, RANDOM_NAME_POOL } from "../src/constants/index.js";
 
 let passes = 0;
 let fails = 0;
@@ -307,6 +308,19 @@ console.log("\n[Test Suite 9] Backward-Compatible & Compressed Share Link Serial
   assert(legacyDecoded.billInput === "0", "Preserves numeric 0 billInput on older v1 share link");
   assert(legacyDecoded.payerMode === "single" && legacyDecoded.singlePayerId === "f1", "Defaults payer state cleanly on older v1 share link");
   assert(legacyDecoded.friends[0].color !== "#6366f1", "Applies Industrial Craft fallback color when omitted");
+}
+
+// Test 10: Randomized Neutral Default Roster
+console.log("\n[Test Suite 10] Randomized Neutral Member Names:");
+{
+  const forbidden = ["rakesh", "aryan", "priya", "kumar"];
+  const hasForbiddenInPool = RANDOM_NAME_POOL.some((n) => forbidden.includes(n.toLowerCase()));
+  assert(!hasForbiddenInPool, "RANDOM_NAME_POOL excludes personal/local names");
+
+  const roster = createRandomFriends(4);
+  const uniqueNames = new Set(roster.map((f) => f.name));
+  assert(roster.length === 4 && uniqueNames.size === 4, "createRandomFriends(4) generates 4 unique random names");
+  assert(roster[0].id === "p1" && roster[0].paid === true, "Preserves initial p1 id and paid state");
 }
 
 console.log("\n==========================================");
