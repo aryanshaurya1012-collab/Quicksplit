@@ -15,7 +15,7 @@ import {
   ChevronDown,
   Divide
 } from "lucide-react";
-import { CURRENCIES } from "../constants";
+import { CURRENCIES } from "../constants/index.js";
 
 export default function Navbar({
   currentTab,

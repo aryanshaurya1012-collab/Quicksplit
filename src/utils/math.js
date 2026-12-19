@@ -64,19 +64,20 @@ export function reconcileAmountsByLargestRemainder(exactAmounts, targetTotal) {
     };
   });
 
+  const activeEntries = entries.filter((e) => exactCentsList[e.index] > 0);
   const allocations = entries.map((e) => e.floored);
   let diffCents = targetCents - allocations.reduce((acc, c) => acc + c, 0);
 
-  if (diffCents > 0) {
-    const rankedForIncrement = [...entries].sort(
+  if (diffCents > 0 && activeEntries.length > 0) {
+    const rankedForIncrement = [...activeEntries].sort(
       (a, b) => b.remainder - a.remainder || a.index - b.index
     );
     for (let i = 0; i < diffCents; i++) {
       const target = rankedForIncrement[i % rankedForIncrement.length];
       allocations[target.index] += 1;
     }
-  } else if (diffCents < 0) {
-    const rankedForDecrement = [...entries].sort(
+  } else if (diffCents < 0 && activeEntries.length > 0) {
+    const rankedForDecrement = [...activeEntries].sort(
       (a, b) => a.remainder - b.remainder || b.index - a.index
     );
     let remainingToRemove = Math.abs(diffCents);

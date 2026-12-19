@@ -1,6 +1,6 @@
 import React from "react";
 import { CreditCard, X } from "lucide-react";
-import { CURRENCIES, QUICK_ADD_AMOUNTS } from "../constants";
+import { CURRENCIES, QUICK_ADD_AMOUNTS } from "../constants/index.js";
 
 export default function EqualSplitForm({
   billInput,

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Receipt, Plus, Trash2, FileText, Sparkles } from "lucide-react";
-import { CURRENCIES, QUICK_ADD_AMOUNTS } from "../constants";
+import { CURRENCIES, QUICK_ADD_AMOUNTS } from "../constants/index.js";
 import { formatCurrency } from "../utils/currency";
 
 export default function ItemizedSplitForm({

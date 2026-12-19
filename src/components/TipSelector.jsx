@@ -1,7 +1,7 @@
 import React from "react";
 import { HeartHandshake } from "lucide-react";
-import { TIP_PRESETS } from "../constants";
-import { formatCurrency, formatTip } from "../utils/currency";
+import { TIP_PRESETS } from "../constants/index.js";
+import { formatCurrency, formatTip } from "../utils/currency.js";
 
 export default function TipSelector({
   tipPercent,

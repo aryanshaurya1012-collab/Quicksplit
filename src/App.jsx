@@ -7,7 +7,7 @@ import {
   DEFAULT_CURRENCY,
   TIP_PRESETS,
   DEFAULT_FRIENDS
-} from "./constants";
+} from "./constants/index.js";
 import {
   formatCurrency,
   calculateSplit,
@@ -16,14 +16,14 @@ import {
   buildPartyWithBalances,
   calculateSettlements,
   exportToCSV,
-  getShareableUrl,
-  decodeSessionState,
+  getShareableUrlAsync,
+  decodeSessionStateAsync,
   readStorage,
   writeStorage,
   readJsonStorage,
   writeJsonStorage,
   createHistoryEntry
-} from "./utils";
+} from "./utils/index.js";
 
 import { useTheme } from "./hooks/useTheme";
 import { useAudioHaptics } from "./hooks/useAudioHaptics";
@@ -110,8 +110,9 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToastMessage(""), 2800);
   }, []);
 
-  // Restore Shared Check Deep-Link on Initial Mount
+  // Restore Shared Check Deep-Link on Initial Mount (supports z2 compressed, v2, and legacy v1 hashes)
   useEffect(() => {
+    let cancelled = false;
     let code = "";
     if (window.location.hash.startsWith("#share=")) {
       code = window.location.hash.slice("#share=".length);
@@ -121,35 +122,40 @@ export default function App() {
     }
     if (!code) return;
 
-    const restored = decodeSessionState(code);
-    if (!restored) return;
+    decodeSessionStateAsync(code).then((restored) => {
+      if (cancelled || !restored) return;
 
-    if (restored.title) setSessionTitle(restored.title);
-    if (restored.category) setSessionCategory(restored.category);
-    if (restored.currency) setCurrency(restored.currency);
-    if (restored.splitMode) setSplitMode(restored.splitMode);
-    if (restored.billInput !== undefined) setBillInput(restored.billInput);
+      if (restored.title) setSessionTitle(restored.title);
+      if (restored.category) setSessionCategory(restored.category);
+      if (restored.currency) setCurrency(restored.currency);
+      if (restored.splitMode) setSplitMode(restored.splitMode);
+      if (restored.billInput !== undefined) setBillInput(restored.billInput);
 
-    const isPreset = TIP_PRESETS.includes(restored.tipPercent);
-    setTipPercent(isPreset ? restored.tipPercent : 15);
-    setIsCustomTip(!isPreset);
-    setCustomTipInput(isPreset ? "" : String(restored.tipPercent));
+      const isPreset = TIP_PRESETS.includes(restored.tipPercent);
+      setTipPercent(isPreset ? restored.tipPercent : 15);
+      setIsCustomTip(!isPreset);
+      setCustomTipInput(isPreset ? "" : String(restored.tipPercent));
 
-    setRoundUp(Boolean(restored.roundUp));
-    setDiscountVal(restored.discountVal ?? 0);
-    setDiscountType(restored.discountType || "percent");
-    setTaxPercent(restored.taxPercent ?? 0);
+      setRoundUp(Boolean(restored.roundUp));
+      setDiscountVal(restored.discountVal ?? 0);
+      setDiscountType(restored.discountType || "percent");
+      setTaxPercent(restored.taxPercent ?? 0);
 
-    if (Array.isArray(restored.friends) && restored.friends.length > 0) {
-      setFriends(restored.friends);
-    }
-    if (restored.payerMode) setPayerMode(restored.payerMode);
-    if (restored.singlePayerId) setSinglePayerId(restored.singlePayerId);
-    if (Array.isArray(restored.items) && restored.items.length > 0) {
-      setItems(restored.items);
-    }
+      if (Array.isArray(restored.friends) && restored.friends.length > 0) {
+        setFriends(restored.friends);
+      }
+      if (restored.payerMode) setPayerMode(restored.payerMode);
+      if (restored.singlePayerId) setSinglePayerId(restored.singlePayerId);
+      if (Array.isArray(restored.items) && restored.items.length > 0) {
+        setItems(restored.items);
+      }
 
-    showToast(`Loaded shared check: "${restored.title}" ✨`);
+      showToast(`Loaded shared check: "${restored.title}" ✨`);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [showToast]);
 
   useEffect(() => {
@@ -242,9 +248,9 @@ export default function App() {
     [playTick]
   );
 
-  const handleShareLink = useCallback(() => {
+  const handleShareLink = useCallback(async () => {
     playTick();
-    const url = getShareableUrl({
+    const url = await getShareableUrlAsync({
       title: sessionTitle,
       category: sessionCategory,
       currency,
@@ -489,9 +495,16 @@ export default function App() {
   );
 
   const handleImportParsedItems = useCallback(
-    (newParsedItems) => {
+    (newParsedItems, adjustments = {}) => {
       setSplitMode("itemized");
       setItems((prev) => [...prev, ...newParsedItems]);
+      if (adjustments.taxPercent > 0) {
+        setTaxPercent(adjustments.taxPercent);
+      }
+      if (adjustments.discountAmount > 0) {
+        setDiscountType("amount");
+        setDiscountVal(adjustments.discountAmount);
+      }
       showToast(`Imported ${newParsedItems.length} items from receipt text! 📋`);
     },
     [showToast]
@@ -820,6 +833,7 @@ export default function App() {
         isOpen={showQRModal}
         onClose={() => setShowQRModal(false)}
         amount={qrDefaultAmount}
+        currency={currency}
         partyWithShares={partyWithShares}
         showToast={showToast}
         playTick={playTick}

@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { Users, Minus, Plus, UserPlus, Check, X, Sparkles } from "lucide-react";
-import { AVATAR_COLORS } from "../constants";
+import { AVATAR_COLORS } from "../constants/index.js";
 
 function pruneRemovedFriendsFromItems(items, activeFriendIds) {
   const validSet = new Set(activeFriendIds);

@@ -81,51 +81,49 @@ Quicksplit/
 │   ├── icon-512.svg            # 512px PWA maskable icon
 │   ├── site.webmanifest        # Progressive Web App manifest
 │   └── sample-receipts.json    # 5 rich dining & travel presets (Pizza, Sushi, Brunch, Roadtrip, Coffee)
-├── css/                        # Standalone CSS stylesheet
-│   └── styles.css              # Custom styling, print styles, and modal components
-├── js/                         # Standalone modular JavaScript library
-│   ├── app.js                  # Standalone application conductor
-│   ├── calculator.js           # Pure math engine, debt minimizer & parser
-│   └── storage.js              # LocalStorage persistence layer
 ├── scripts/                    # Automated testing and benchmark scripts
-│   ├── verify-math.js          # 29-assertion mathematical verification suite
+│   ├── verify-math.js          # Mathematical, parser & share-link verification suite
 │   └── benchmark.js            # High-throughput performance benchmark (>50,000 ops/sec)
 ├── src/                        # Modern React 19 Application
 │   ├── components/             # Modular UI components
-│   │   ├── Navbar.jsx              # Industrial masthead with segmented dock and status indicators
-│   │   ├── SessionHeader.jsx       # Event title editor, category dropdown & live audit chips
-│   │   ├── EqualSplitForm.jsx      # Numeric terminal display & mechanical quick-add chips
-│   │   ├── ItemizedSplitForm.jsx   # Dishes/drinks order entry & per-item friend tags
-│   │   ├── TaxAndDiscount.jsx      # Discounts, vouchers and Sales Tax / GST selector
-│   │   ├── TipSelector.jsx         # Stepped gratuity gauge & custom tip input
-│   │   ├── GroupManager.jsx        # Member stepper, inline rename, paid stamps & round-up switch
-│   │   ├── ReceiptCard.jsx         # Thermal paper ticket with jagged tear edge, barcode & action deck
-│   │   ├── SettlementLedgerView.jsx# "Who Owes Whom" balance matrix & debt minimizer
-│   │   ├── AnalyticsView.jsx       # Financial audit analytics, segmented bar & audit spreadsheet
-│   │   ├── HistoryView.jsx         # Local archives ledger with search & 1-click restore
-│   │   ├── SettlementModal.jsx     # Quick settlement dialog
-│   │   ├── SmartPasteModal.jsx     # Smart receipt bill text parser modal
-│   │   ├── SampleReceiptsModal.jsx # Preset dining scenarios loader modal
-│   │   ├── HelpModal.jsx           # Keyboard shortcuts, math rules & documentation modal
-│   │   ├── UpiModal.jsx            # 100% offline QR generator with UPI deep links
-│   │   ├── Footer.jsx              # Shortcuts pill & offline privacy notice
-│   │   └── BackToTop.jsx           # Floating scroll-to-top button
+│   │   ├── Navbar.jsx                  # Industrial masthead with segmented dock and status indicators
+│   │   ├── SessionHeader.jsx           # Event title editor, category dropdown & live audit chips
+│   │   ├── EqualSplitForm.jsx          # Numeric terminal display & mechanical quick-add chips
+│   │   ├── ItemizedSplitForm.jsx       # Dishes/drinks order entry & per-item friend tags
+│   │   ├── TaxAndDiscount.jsx          # Discounts, vouchers and Sales Tax / GST selector
+│   │   ├── TipSelector.jsx             # Stepped gratuity gauge & custom tip input
+│   │   ├── GroupManager.jsx            # Member stepper, inline rename, paid stamps & round-up switch
+│   │   ├── PayerAllocationControls.jsx # Shared single/multi-payer allocation editor
+│   │   ├── ReceiptCard.jsx             # Thermal paper ticket with jagged tear edge, barcode & action deck
+│   │   ├── SettlementLedgerView.jsx    # "Who Owes Whom" balance matrix & debt minimizer
+│   │   ├── AnalyticsView.jsx           # Financial audit analytics, segmented bar & audit spreadsheet
+│   │   ├── HistoryView.jsx             # Local archives ledger with search & 1-click restore
+│   │   ├── SettlementModal.jsx         # Quick settlement dialog
+│   │   ├── SmartPasteModal.jsx         # Smart receipt bill text parser modal
+│   │   ├── SampleReceiptsModal.jsx     # Preset dining scenarios loader modal
+│   │   ├── HelpModal.jsx               # Keyboard shortcuts, math rules & documentation modal
+│   │   ├── UpiModal.jsx                # 100% offline QR generator with UPI deep links
+│   │   ├── Footer.jsx                  # Shortcuts pill & offline privacy notice
+│   │   └── BackToTop.jsx               # Floating scroll-to-top button
 │   ├── hooks/                  # Custom React hooks
-│   │   ├── useAudioHaptics.js      # Musical synthesizer chimes & click haptics
-│   │   └── useTheme.js             # High-contrast dark/light synchronization
+│   │   ├── useAudioHaptics.js          # Musical synthesizer chimes & click haptics
+│   │   ├── useSplitKeyboardShortcuts.js# Global workspace keyboard shortcut listener
+│   │   └── useTheme.js                 # High-contrast dark/light synchronization
 │   ├── utils/                  # Mathematical engines & utilities
-│   │   ├── currency.js             # Intl.NumberFormat currency & tip percentage formatters
-│   │   ├── math.js                 # Equal and itemized mathematical split engine
-│   │   ├── settlement.js           # Multi-payer debt minimization algorithm
-│   │   ├── parser.js               # Smart receipt bill text parser
-│   │   ├── receipt.js              # Monospace ASCII receipt summary builder
-│   │   ├── csv.js                  # Spreadsheet exporter
-│   │   └── shareLink.js            # URL hash session encoder/decoder
+│   │   ├── index.js                    # Clean barrel export for all client utilities
+│   │   ├── currency.js                 # Intl.NumberFormat currency & tip percentage formatters
+│   │   ├── math.js                     # Equal and itemized math with largest-remainder cent reconciliation
+│   │   ├── settlement.js               # Payer balance builder & multi-payer debt minimization algorithm
+│   │   ├── parser.js                   # Smart receipt parser (`parseReceiptDetails` & `parseReceiptText`)
+│   │   ├── receipt.js                  # Monospace receipt summary & settlement plan formatter
+│   │   ├── csv.js                      # RFC-4180 Blob spreadsheet exporter
+│   │   ├── storage.js                  # Safe localStorage persistence & history entry helpers
+│   │   └── shareLink.js                # UTF-8 URL-safe Base64 / deflate-raw session encoder & v1/v2 decoder
 │   ├── constants/              # Application constants, currencies & presets
-│   │   └── index.js                # Currencies, presets, and Craft Studio color palette
+│   │   └── index.js                    # Currencies, presets, and Craft Studio color palette
 │   ├── index.css               # Tailwind CSS v4, hard shadows & thermal tear clip-path
 │   ├── main.jsx                # React DOM root mounting
-│   └── App.jsx                 # Master application conductor & 3-zone workspace
+│   └── App.jsx                 # Master application conductor & single source of payer state
 ```
 
 ---

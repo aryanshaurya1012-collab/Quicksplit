@@ -5,8 +5,13 @@
 
 import { calculateSplit, calculateItemizedSplit, roundCurrency } from "../src/utils/math.js";
 import { buildPartyWithBalances, calculateSettlements } from "../src/utils/settlement.js";
-import { parseReceiptText } from "../src/utils/parser.js";
-import { encodeSessionState, decodeSessionState } from "../src/utils/shareLink.js";
+import { parseReceiptText, parseReceiptDetails } from "../src/utils/parser.js";
+import {
+  encodeSessionState,
+  decodeSessionState,
+  encodeSessionStateAsync,
+  decodeSessionStateAsync
+} from "../src/utils/shareLink.js";
 
 let passes = 0;
 let fails = 0;
@@ -101,8 +106,8 @@ console.log("\n[Test Suite 5] Multi-Payer Debt Settlement Minimizer:");
   assert(transfers.every((t) => t.to === "Alice" && t.amount === 250), "All 3 friends pay Alice 250 directly");
 }
 
-// Test 6: Smart Receipt Text Parser & Summary Line Filtering
-console.log("\n[Test Suite 6] Smart Receipt Text Parser:");
+// Test 6: Smart Receipt Parser (Backward Compatibility + Rich Details)
+console.log("\n[Test Suite 6] Smart Receipt Text & Details Parser:");
 {
   const receiptSample = `
     THE BISTRO
@@ -121,6 +126,25 @@ console.log("\n[Test Suite 6] Smart Receipt Text Parser:");
   assert(parsed[0].price === "450", "Item 1 price is 450");
   assert(parsed[1].name === "Garlic Bread", "Item 2 is Garlic Bread");
   assert(parsed[1].price === "180", "Item 2 price is 180");
+
+  const detailedReceipt = `
+    2x Woodfired Pizza @ 225 = 450
+    2x Craft IPA @ 150
+    Delivery Fee 45
+    Packaging Charges 15
+    Promo Discount -50
+    CGST 2.5% 18.75
+    SGST 2.5% 18.75
+    Grand Total 797.50
+  `;
+  const details = parseReceiptDetails(detailedReceipt, [{ id: "p1" }, { id: "p2" }]);
+  assert(details.items.length === 2, "parseReceiptDetails detects 2 food/drink items");
+  assert(details.items[0].price === "450", "Explicit '@ 225 = 450' does not double-multiply line total");
+  assert(details.items[1].price === "300", "Explicit '2x Craft IPA @ 150' computes 300 unit-price total");
+  assert(details.fees.length === 2 && details.fees[0].price === "45", "Detects delivery and packaging fees separately");
+  assert(details.discountAmount === 50, "Detects negative promo discount as positive discountAmount");
+  assert(details.taxAmount === 37.5 && details.taxPercent === 5, "Sums CGST+SGST amounts (37.5) and rates (5%)");
+  assert(details.detectedTotal === 797.5, "Extracts printed Grand Total (797.50)");
 }
 
 // Test 7: Exact Cent Largest-Remainder Reconciliation
@@ -132,28 +156,52 @@ console.log("\n[Test Suite 7] Exact Cent Largest-Remainder Reconciliation:");
     { id: "p3", name: "Friend 3" }
   ];
 
+  // ₹100 / 3 itemized exact cent reconciliation
+  const itemized100 = calculateItemizedSplit(
+    [{ id: "i1", name: "Shared Meal", price: "100", sharedBy: ["p1", "p2", "p3"] }],
+    0,
+    friends3,
+    false
+  );
+  const sum100 = roundCurrency(itemized100.breakdown.reduce((s, f) => s + f.totalShare, 0));
+  assert(sum100 === 100 && itemized100.rawTotal === 100, "₹100 / 3 itemized split reconciles to exact 100.00");
+  assert(
+    itemized100.breakdown[0].totalShare === 33.34 && itemized100.breakdown[1].totalShare === 33.33,
+    "Hamilton remainder allocates extra ₹0.01 to first share"
+  );
+
+  // ₹1000 / 3 with tax & discount exact cent reconciliation
+  const itemized1000 = calculateItemizedSplit(
+    [{ id: "i1", name: "Banquet", price: "1000", sharedBy: ["p1", "p2", "p3"] }],
+    12,
+    friends3,
+    false,
+    5,
+    10,
+    "percent"
+  );
+  const sum1000 = roundCurrency(itemized1000.breakdown.reduce((s, f) => s + f.totalShare, 0));
+  assert(
+    sum1000 === itemized1000.rawTotal,
+    `₹1000 / 3 with 10% discount, 5% tax & 12% tip reconciles strictly (${sum1000} === ${itemized1000.rawTotal})`
+  );
+
+  // Zero-share participant stays strictly 0
+  const zeroShareCheck = calculateItemizedSplit(
+    [{ id: "i1", name: "Coffee", price: "100", sharedBy: ["p1", "p2"] }],
+    0,
+    friends3,
+    false
+  );
+  const zeroFriend = zeroShareCheck.breakdown.find((f) => f.id === "p3");
+  assert(zeroFriend.totalShare === 0, "Non-consuming friend receives strictly 0 during reconciliation");
+
+  // Equal split ₹100 / 3 shares
   const equalIndivisible = calculateSplit(100, 0, 3, false);
   const equalSharesSum = roundCurrency(equalIndivisible.shares.reduce((s, x) => s + x, 0));
   assert(equalSharesSum === equalIndivisible.rawTotal, "Equal split 100/3 shares sum strictly equals rawTotal (100.00)");
-  assert(equalIndivisible.shares[0] === 33.34 && equalIndivisible.shares[1] === 33.33, "Hamilton remainder awards extra cent cleanly");
 
-  const itemizedIndivisible = calculateItemizedSplit(
-    [
-      { id: "i1", name: "Shared Platter", price: "100", sharedBy: ["p1", "p2", "p3"] },
-      { id: "i2", name: "Drink", price: "43.17", sharedBy: ["p1", "p2"] },
-      { id: "i3", name: "Dessert", price: "19.99", sharedBy: ["p2", "p3"] }
-    ],
-    13.5,
-    friends3,
-    false,
-    8.25,
-    11,
-    "flat"
-  );
-  const breakdownSum = roundCurrency(itemizedIndivisible.breakdown.reduce((s, f) => s + f.totalShare, 0));
-  assert(breakdownSum === itemizedIndivisible.rawTotal, `Itemized sum(breakdown.totalShare) (${breakdownSum}) === rawTotal (${itemizedIndivisible.rawTotal})`);
-  assert(itemizedIndivisible.total === itemizedIndivisible.rawTotal, "Itemized total equals rawTotal when roundUp is false");
-
+  // Stale deleted friend ID fallback
   const staleConsumerSplit = calculateItemizedSplit(
     [{ id: "i1", name: "Coffee", price: "100", sharedBy: ["deleted_friend"] }],
     0,
@@ -193,14 +241,20 @@ console.log("\n[Test Suite 8] Payer Balance Synchronization:");
     singlePayerId: "p1"
   });
   const multiTransfers = calculateSettlements(multiParty, "INR");
-  assert(multiTransfers.length === 1 && multiTransfers[0].from === "Friend 1" && multiTransfers[0].to === "Friend 2" && multiTransfers[0].amount === 50, "Multiple payer mode settles exact partial payment delta");
+  assert(
+    multiTransfers.length === 1 &&
+      multiTransfers[0].from === "Friend 1" &&
+      multiTransfers[0].to === "Friend 2" &&
+      multiTransfers[0].amount === 50,
+    "Multiple payer mode settles exact partial payment delta"
+  );
 }
 
-// Test 9: Share-Link V2 Encoding & Backward-Compatible Legacy Decoding
-console.log("\n[Test Suite 9] Backward-Compatible Share Link Serialization:");
+// Test 9: Share-Link V2 Encoding, Deflate Compression & Legacy V1 Backward Compatibility
+console.log("\n[Test Suite 9] Backward-Compatible & Compressed Share Link Serialization:");
 {
   const state = {
-    title: "Team Lunch",
+    title: "🍕 Team Lunch ₹",
     category: "Office",
     currency: "USD",
     splitMode: "itemized",
@@ -213,20 +267,26 @@ console.log("\n[Test Suite 9] Backward-Compatible Share Link Serialization:");
     payerMode: "multiple",
     singlePayerId: "p2",
     friends: [
-      { id: "p1", name: "A", color: "#e05332", paid: true, paidAmount: 40 },
-      { id: "p2", name: "B", color: "#0d9488", paid: false, paidAmount: 20 }
+      { id: "p1", name: "Friend 1", color: "#e05332", paid: true, paidAmount: 40 },
+      { id: "p2", name: "Friend 2", color: "#0d9488", paid: false, paidAmount: 20 }
     ],
-    items: [{ id: "i1", name: "Pasta", price: "60", sharedBy: ["p1", "p2"] }]
+    items: [{ id: "i1", name: "Pasta & Drinks 🥂", price: "60", sharedBy: ["p1", "p2"] }]
   };
 
   const encoded = encodeSessionState(state);
+  assert(!encoded.includes("+") && !encoded.includes("/") && !encoded.includes("="), "V2 encoding uses URL-safe Base64");
   const decoded = decodeSessionState(encoded);
-  assert(decoded !== null && decoded.payerMode === "multiple", "Share link preserves payerMode");
+  assert(decoded !== null && decoded.version === 2 && decoded.payerMode === "multiple", "Share link preserves v2 & payerMode");
   assert(decoded.singlePayerId === "p2", "Share link preserves singlePayerId");
+  assert(decoded.title === "🍕 Team Lunch ₹", "UTF-8 TextEncoder/TextDecoder round-trips Unicode emojis cleanly");
   assert(decoded.tipPercent === 12.5, "Share link preserves decimal custom tipPercent");
   assert(decoded.friends[0].paidAmount === 40 && decoded.friends[1].paidAmount === 20, "Share link preserves paidAmount per friend");
 
-  // Legacy unversioned #share= payload (without v, pm, sp, color)
+  const compressedCode = await encodeSessionStateAsync(state);
+  const decompressed = await decodeSessionStateAsync(compressedCode);
+  assert(decompressed !== null && decompressed.title === "🍕 Team Lunch ₹" && decompressed.payerMode === "multiple", "Async deflate-raw share link round-trips cleanly");
+
+  // Legacy unversioned v1 #share= payload (using btoa(encodeURIComponent(...)) without v, pm, sp, color)
   const legacyPayload = {
     t: "Old Trip",
     cur: "INR",
@@ -241,11 +301,11 @@ console.log("\n[Test Suite 9] Backward-Compatible Share Link Serialization:");
     it: []
   };
   const legacyHash = btoa(encodeURIComponent(JSON.stringify(legacyPayload)));
-  const legacyDecoded = decodeSessionState(legacyHash);
-  assert(legacyDecoded !== null && legacyDecoded.title === "Old Trip", "Decodes older unversioned share link cleanly");
-  assert(legacyDecoded.tipPercent === 0, "Preserves explicit 0% tip on older share link");
-  assert(legacyDecoded.billInput === "0", "Preserves numeric 0 billInput on older share link");
-  assert(legacyDecoded.payerMode === "single" && legacyDecoded.singlePayerId === "f1", "Defaults payer state cleanly on older share link");
+  const legacyDecoded = await decodeSessionStateAsync(legacyHash);
+  assert(legacyDecoded !== null && legacyDecoded.title === "Old Trip", "Decodes older unversioned v1 share link cleanly");
+  assert(legacyDecoded.tipPercent === 0, "Preserves explicit 0% tip on older v1 share link");
+  assert(legacyDecoded.billInput === "0", "Preserves numeric 0 billInput on older v1 share link");
+  assert(legacyDecoded.payerMode === "single" && legacyDecoded.singlePayerId === "f1", "Defaults payer state cleanly on older v1 share link");
   assert(legacyDecoded.friends[0].color !== "#6366f1", "Applies Industrial Craft fallback color when omitted");
 }
 

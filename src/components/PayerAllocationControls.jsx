@@ -1,7 +1,7 @@
 import React from "react";
 import { Users, Info } from "lucide-react";
-import { CURRENCIES } from "../constants";
-import { formatCurrency } from "../utils/currency";
+import { CURRENCIES } from "../constants/index.js";
+import { formatCurrency } from "../utils/currency.js";
 
 /**
  * Shared payer selection & upfront payment editor bound to App's single source of truth.
