@@ -537,6 +537,7 @@ export default function App() {
 
   const handleImportParsedItems = useCallback(
     (newParsedItems, adjustments = {}) => {
+      setCurrentTab("calculator");
       setSplitMode("itemized");
       setItems((prev) => [...prev, ...newParsedItems]);
       if (adjustments.taxPercent > 0) {
@@ -546,7 +547,8 @@ export default function App() {
         setDiscountType("amount");
         setDiscountVal(adjustments.discountAmount);
       }
-      showToast(`Imported ${newParsedItems.length} items from receipt text! 📋`);
+      const sourceLabel = adjustments.source === "ocr" ? "scanned receipt" : "receipt text";
+      showToast(`Imported ${newParsedItems.length} items from ${sourceLabel}!`);
     },
     [showToast]
   );
@@ -1106,6 +1108,7 @@ export default function App() {
         isOpen={showSmartPasteModal}
         onClose={() => setShowSmartPasteModal(false)}
         onImportItems={handleImportParsedItems}
+        onImportReceipt={handleImportParsedItems}
         friends={friends}
         currency={currency}
         showToast={showToast}

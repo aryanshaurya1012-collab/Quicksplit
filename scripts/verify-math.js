@@ -414,6 +414,87 @@ console.log("\n[Test Suite 11] Multi-Bill Trip & Flatmate Tabs Ledger:");
   );
 }
 
+// Test 12: OCR-Noisy Thermal Receipt Parsing & Total Reconciliation
+console.log("\n[Test Suite 12] OCR-Noisy Receipt Parser & Reconciliation:");
+{
+  const ocrFriends = [{ id: "p1" }, { id: "p2" }];
+
+  // 1. Noisy Indian thermal receipt with multi-column Qty Item Rate Amount & split CGST/SGST
+  const noisyThermal = `
+    SPICE GARDEN RESTAURANT
+    Bill No: 4821   Ph: 9876543210
+    2  Butter Naan  60.00  120.00
+    Paneer Tikka | 1 | 320 . 00 | Rs. 320.00
+    Masala Chai  3  40.00  120.00
+    Sub Total  560.00
+    CGST 2.5 %  14.00
+    SGST 2.5 %  14.00
+    Grand Total  Rs. 588.00
+    Thank you visit again!
+  `;
+  const thermalParsed = parseReceiptDetails(noisyThermal, ocrFriends);
+  assert(thermalParsed.items.length === 3, "Thermal OCR extracts 3 dish lines and skips Bill No / Ph headers");
+  assert(
+    thermalParsed.items[0].name === "Butter Naan (x2)" && thermalParsed.items[0].price === "120",
+    "Multi-column Qty Item Rate Amount keeps rightmost line total 120 without double-multiplying"
+  );
+  assert(
+    thermalParsed.items[1].name === "Paneer Tikka" && thermalParsed.items[1].price === "320",
+    "Spaced decimals & pipe separators ('320 . 00 | Rs. 320.00') normalize cleanly"
+  );
+  assert(
+    thermalParsed.items[2].name === "Masala Chai (x3)" && thermalParsed.items[2].price === "120",
+    "Item-first multi-column ('Masala Chai 3 40.00 120.00') extracts qty x3 and line total 120"
+  );
+  assert(
+    thermalParsed.taxBreakdown.cgst === 14 &&
+      thermalParsed.taxBreakdown.sgst === 14 &&
+      thermalParsed.taxAmount === 28 &&
+      thermalParsed.taxPercent === 5,
+    "Thermal split CGST (14) + SGST (14) totals 28 and 5%"
+  );
+  assert(
+    thermalParsed.reconciliation.status === "matched" &&
+      thermalParsed.reconciliation.calculatedTotal === 588 &&
+      thermalParsed.reconciliation.delta === 0,
+    "Thermal Grand Total matches calculatedTotal (588) with delta === 0"
+  );
+
+  // 2. Swiggy / Zomato delivery receipt with fees, coupon discount, and GST
+  const deliveryReceipt = `
+    Item Total  INR 600.00
+    Packaging Charges  30.00
+    Platform Fee  10.00
+    Restaurant Charges  20.00
+    Coupon Discount  -100.00
+    GST 5%  25.00
+    Net Payable  INR 585.00
+  `;
+  const deliveryParsed = parseReceiptDetails(deliveryReceipt + "\n1x Veg Biryani 350\n1x Dal Makhani 250", ocrFriends);
+  assert(deliveryParsed.fees.length === 3, "Detects Packaging Charges, Platform Fee, and Restaurant Charges");
+  assert(deliveryParsed.discountAmount === 100, "Detects -100.00 coupon discount");
+  assert(deliveryParsed.detectedTotal === 585, "Detects Net Payable 585.00");
+  assert(
+    deliveryParsed.reconciliation.status === "matched" &&
+      deliveryParsed.reconciliation.calculatedTotal === 585,
+    "Delivery receipt reconciles items + fees - discount + GST === 585"
+  );
+
+  // 3. Intentionally mismatched receipt (missing an item)
+  const mismatchedReceipt = `
+    1x Cold Coffee 180.00
+    GST 5% 9.00
+    Grand Total 378.00
+  `;
+  const mismatchParsed = parseReceiptDetails(mismatchedReceipt, ocrFriends);
+  assert(
+    mismatchParsed.reconciliation.status === "mismatch" &&
+      mismatchParsed.reconciliation.calculatedTotal === 189 &&
+      mismatchParsed.reconciliation.delta === -189,
+    "Detects mismatch status and exact negative delta (-189) when an item is missing"
+  );
+}
+
 console.log("\n==========================================");
 if (fails === 0) {
   console.log(`  🎉 ALL ${passes} TESTS PASSED CLEANLY! `);

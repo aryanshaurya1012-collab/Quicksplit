@@ -5,7 +5,7 @@ import {
   Share2,
   RotateCcw,
   Sparkles,
-  FileText,
+  Camera,
   Edit2,
   Check,
   Users,
@@ -170,10 +170,10 @@ export default function SessionHeader({
                 onOpenSmartPaste();
               }}
               className="px-2.5 py-2 rounded-lg bg-[#ffffff] hover:bg-[#f5f2eb] dark:bg-[#181a20] dark:hover:bg-white/10 text-xs font-mono font-bold text-[#1f1d1a] dark:text-[#f5f2eb] border border-[#e3ded4] dark:border-white/10 transition-all cursor-pointer flex items-center gap-1 active:scale-95 shadow-xs"
-              title="Paste bill text from SMS/Swiggy/UberEats"
+              title="Scan a receipt photo or paste bill text (100% offline)"
             >
-              <FileText className="w-3.5 h-3.5 text-[#0d9488]" />
-              <span className="hidden sm:inline">Smart Paste</span>
+              <Camera className="w-3.5 h-3.5 text-[#0d9488]" />
+              <span className="hidden sm:inline">Scan / Paste</span>
             </button>
 
             <div className="relative">
