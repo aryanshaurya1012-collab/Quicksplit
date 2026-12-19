@@ -33,7 +33,7 @@ export default function GroupManager({
 
   const handleSetPeopleCount = (count) => {
     playTick();
-    const target = Math.max(1, Math.min(20, count));
+    const target = Math.max(0, Math.min(20, count));
     if (target === friends.length) return;
 
     if (target > friends.length) {
@@ -100,10 +100,7 @@ export default function GroupManager({
 
   const handleRemoveFriend = (friendId, e) => {
     if (e) e.stopPropagation();
-    if (friends.length <= 1) {
-      showToast("Group must have at least 1 person");
-      return;
-    }
+    if (friends.length <= 0) return;
 
     playBlipDown?.();
     const friendToRemove = friends.find((f) => f.id === friendId);
@@ -172,7 +169,7 @@ export default function GroupManager({
         {/* Stepper Buttons */}
         <div className="flex items-center gap-2">
           <button
-            disabled={friends.length <= 1}
+            disabled={friends.length <= 0}
             onClick={() => handleSetPeopleCount(friends.length - 1)}
             className="w-8 h-8 rounded-md bg-[#f5f2eb] hover:bg-[#ede7dc] dark:bg-[#1e2129] dark:hover:bg-[#282d38] disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center font-bold text-[#1c1917] dark:text-[#f5f2eb] border-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard-sm active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
             aria-label="Decrease group size"
@@ -213,15 +210,17 @@ export default function GroupManager({
         </div>
 
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleRandomizeNames}
-            className="text-xs font-mono font-bold text-[#0d9488] hover:underline flex items-center gap-1 cursor-pointer"
-            title="Assign random names"
-          >
-            <Shuffle className="w-3.5 h-3.5" />
-            Shuffle
-          </button>
+          {friends.length > 0 && (
+            <button
+              type="button"
+              onClick={handleRandomizeNames}
+              className="text-xs font-mono font-bold text-[#0d9488] hover:underline flex items-center gap-1 cursor-pointer"
+              title="Assign random names"
+            >
+              <Shuffle className="w-3.5 h-3.5" />
+              Shuffle
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -261,9 +260,15 @@ export default function GroupManager({
 
       {/* Friend Chips Grid */}
       <div className="pt-2 border-t border-[#ded8cb] dark:border-white/10">
+        {friends.length === 0 ? (
+          <p className="text-[11px] font-mono text-[#756f68] dark:text-[#a39cae] py-2 text-center border border-dashed border-[#ded8cb] dark:border-white/10 rounded-lg">
+            No members yet — tap <strong>+</strong>, pick a size, or click <strong>+ Add Member</strong>.
+          </p>
+        ) : (
         <span className="text-[11px] font-mono text-[#756f68] block mb-2.5">
           Tap name to edit, checkmark to toggle paid:
         </span>
+        )}
         <div className="flex flex-wrap gap-2">
           {friends.map((friend) => {
             const isEditing = editingFriendId === friend.id;
@@ -334,16 +339,14 @@ export default function GroupManager({
                   )}
                 </button>
 
-                {friends.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={(e) => handleRemoveFriend(friend.id, e)}
-                    className="p-0.5 hover:text-rose-600 rounded-full transition-colors cursor-pointer text-[#756f68] ml-0.5"
-                    title={`Remove ${friend.name}`}
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={(e) => handleRemoveFriend(friend.id, e)}
+                  className="p-0.5 hover:text-rose-600 rounded-full transition-colors cursor-pointer text-[#756f68] ml-0.5"
+                  title={`Remove ${friend.name}`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
               </div>
             );
           })}

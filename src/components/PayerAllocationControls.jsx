@@ -84,11 +84,15 @@ export default function PayerAllocationControls({
             }}
             className="px-3 py-1.5 rounded-md text-xs font-mono font-bold bg-white dark:bg-[#181a20] border-2 border-[#1c1917] dark:border-[#2e323b] text-[#e05332] dark:text-[#f97316] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e05332]"
           >
-            {friends.map((f) => (
-              <option key={f.id} value={f.id} className="dark:bg-[#181a20] text-[#1c1917] dark:text-[#f5f2eb]">
-                {f.name} (Paid {formatCurrency(totalCheck, currency)})
-              </option>
-            ))}
+            {friends.length === 0 ? (
+              <option value="">No members added yet</option>
+            ) : (
+              friends.map((f) => (
+                <option key={f.id} value={f.id} className="dark:bg-[#181a20] text-[#1c1917] dark:text-[#f5f2eb]">
+                  {f.name} (Paid {formatCurrency(totalCheck, currency)})
+                </option>
+              ))
+            )}
           </select>
         </div>
       ) : (

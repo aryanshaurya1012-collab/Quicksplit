@@ -204,6 +204,8 @@ export default function ReceiptCard({
                 <span>Split by percentage ({activeSplit.percentSum || 0}% assigned)</span>
               ) : splitMode === "exact" ? (
                 <span>Exact amount overrides + prorated tax/tip</span>
+              ) : friends.length === 0 ? (
+                <span>Add members to split this bill</span>
               ) : (
                 <span>
                   Split evenly between {friends.length} {friends.length === 1 ? "person" : "people"}
@@ -297,7 +299,12 @@ export default function ReceiptCard({
             </div>
 
             <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-              {breakdownList.map((member) => (
+              {breakdownList.length === 0 ? (
+                <div className="text-[11px] text-[#756f68] dark:text-[#a39cae] text-center py-3 border border-dashed border-[#ded8cb] dark:border-white/10 rounded-lg">
+                  No members added yet
+                </div>
+              ) : (
+              breakdownList.map((member) => (
                 <div
                   key={member.id}
                   onClick={() => toggleFriendPaid(member.id)}
@@ -330,7 +337,8 @@ export default function ReceiptCard({
                     </span>
                   </div>
                 </div>
-              ))}
+              ))
+              )}
             </div>
           </div>
 

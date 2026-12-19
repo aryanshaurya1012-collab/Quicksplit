@@ -6,8 +6,7 @@ import {
   CURRENCIES,
   DEFAULT_CURRENCY,
   TIP_PRESETS,
-  DEFAULT_FRIENDS,
-  createRandomFriends
+  DEFAULT_FRIENDS
 } from "./constants/index.js";
 import {
   formatCurrency,
@@ -64,12 +63,6 @@ import SampleReceiptsModal from "./components/SampleReceiptsModal";
 import HelpModal from "./components/HelpModal";
 import ShareSheetModal from "./components/ShareSheetModal";
 
-const DEFAULT_ITEMS = [
-  { id: "item_1", name: "Starters & Appetizers", price: "600", sharedBy: ["p1", "p2", "p3", "p4"] },
-  { id: "item_2", name: "Main Course Platters", price: "1200", sharedBy: ["p1", "p2", "p3", "p4"] },
-  { id: "item_3", name: "Cocktails & Drinks", price: "600", sharedBy: ["p1", "p2"] }
-];
-
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const {
@@ -93,7 +86,7 @@ export default function App() {
   });
 
   // Calculation Inputs
-  const [billInput, setBillInput] = useState("2400");
+  const [billInput, setBillInput] = useState("");
   const [tipPercent, setTipPercent] = useState(15);
   const [isCustomTip, setIsCustomTip] = useState(false);
   const [customTipInput, setCustomTipInput] = useState("");
@@ -110,10 +103,10 @@ export default function App() {
   const [receiptFeedCount, setReceiptFeedCount] = useState(0);
 
   // Single Source of Truth for Participants & Payer State
-  const [friends, setFriends] = useState(() => createRandomFriends(4));
+  const [friends, setFriends] = useState([]);
   const [payerMode, setPayerMode] = useState("single");
-  const [singlePayerId, setSinglePayerId] = useState("p1");
-  const [items, setItems] = useState(DEFAULT_ITEMS);
+  const [singlePayerId, setSinglePayerId] = useState("");
+  const [items, setItems] = useState([]);
 
   // Dialog & Feedback State
   const [toastMessage, setToastMessage] = useState("");
@@ -551,16 +544,23 @@ export default function App() {
     setPayerMode("single");
 
     if (splitMode === "equal") {
-      const freshFriends = createRandomFriends(4);
       setBillInput("");
-      setFriends(freshFriends);
-      setSinglePayerId(freshFriends[0].id);
-      showToast("Equal split reset to defaults");
+      setFriends([]);
+      setSinglePayerId("");
+      showToast("Split reset to zero");
       billInputRef.current?.focus();
-    } else {
+    } else if (splitMode === "itemized") {
       setItems([]);
-      setFriends((prev) => prev.map((f, idx) => ({ ...f, paid: idx === 0, paidAmount: 0 })));
-      showToast("Itemized order list cleared");
+      setFriends([]);
+      setSinglePayerId("");
+      showToast("Itemized check cleared");
+    } else {
+      setBillInput("");
+      setFriends([]);
+      setSinglePayerId("");
+      setCustomSplitValues({ shares: {}, percent: {}, exact: {} });
+      showToast("Split reset to zero");
+      billInputRef.current?.focus();
     }
   }, [splitMode, playBlipDown, showToast]);
 

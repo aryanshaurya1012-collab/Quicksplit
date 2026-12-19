@@ -208,7 +208,12 @@ export default function ItemizedSplitForm({
               {/* Consumer Selection Chips */}
               <div className="flex items-center flex-wrap gap-1.5 pt-1 border-t border-dashed border-[#e3ded4] dark:border-white/10">
                 <span className="text-[10px] font-mono uppercase text-[#756f68] mr-1">Shared by:</span>
-                {friends.map((friend) => {
+                {friends.length === 0 ? (
+                  <span className="text-[11px] font-mono text-[#756f68]">
+                    Add members in Split Group to assign shares
+                  </span>
+                ) : (
+                friends.map((friend) => {
                   const isAssigned = (item.sharedBy || []).includes(friend.id);
                   return (
                     <button
@@ -228,7 +233,8 @@ export default function ItemizedSplitForm({
                       <span>{friend.name}</span>
                     </button>
                   );
-                })}
+                })
+                )}
               </div>
             </div>
           ))
