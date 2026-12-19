@@ -1,186 +1,249 @@
-# QuickSplit Pro 🧾⚡
+<div align="center">
 
-A bespoke, high-precision financial expense suite and tactical bill calculator engineered for groups, team lunches, dining parties, road trips, and shared household tabs. Built with **React 19**, **Tailwind CSS v4**, and **Vite** — designed with an unmistakable **Industrial Craft & Neo-Brutalist** aesthetic (**Space Grotesk**, **Manrope**, and **Space Mono**), physical perforated thermal register tickets, client-side deep-link session sharing, multi-payer debt minimization, and 100% offline privacy.
+<img src="./assets/icon-192.svg" width="64" height="64" alt="QuickSplit Pro logo" />
 
----
+# QuickSplit Pro
 
-## 🎯 Architectural Arrangement & Workspace Design
+**Zero-backend, offline-first bill splitter & multi-bill trip ledger with Industrial Craft thermal-receipt UI, on-device OCR, and UPI QR settlements.**
 
-Unlike generic AI-generated landing pages or standard card templates with soft purple gradients, **QuickSplit Pro** is designed like an authentic, high-utility financial operations terminal organized into a **3-Zone Tactical Workspace** across 5 dedicated views:
+<p>
+  <img src="https://img.shields.io/badge/React-19-20232A?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-v4-0F172A?style=flat-square&logo=tailwindcss&logoColor=38BDF8" alt="Tailwind CSS v4" />
+  <img src="https://img.shields.io/badge/Vite-8-1C1917?style=flat-square&logo=vite&logoColor=FFD62E" alt="Vite 8" />
+  <img src="https://img.shields.io/badge/PWA-Offline_Ready-0D9488?style=flat-square&logo=pwa&logoColor=FFFFFF" alt="Offline PWA" />
+  <img src="https://img.shields.io/badge/Privacy-Zero--Backend-1C1917?style=flat-square" alt="Zero-Backend Privacy" />
+  <img src="https://img.shields.io/badge/Tests-101_Passing-0D9488?style=flat-square" alt="101 Tests Passing" />
+  <img src="https://img.shields.io/badge/License-MIT-E05332?style=flat-square" alt="MIT License" />
+</p>
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ QUICKSPLIT PRO  [Dinner with Team] [01 Calc][02 Settle][03 Audit][04 Log][05 Tabs]│
-├─────────────────────────────────────────────────────────────────────────────┤
-│ LIVE TICKER: [SUB: ₹2,400] | [TAX+TIP: +₹360] | [TOTAL: ₹2,760] | [CREW: 4] │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+<p>
+  <a href="#features">Features</a> &middot;
+  <a href="#architecture">Architecture</a> &middot;
+  <a href="#quick-start">Quick Start</a> &middot;
+  <a href="#math--privacy">Math &amp; Privacy</a> &middot;
+  <a href="#keyboard-shortcuts">Keyboard Shortcuts</a>
+</p>
 
-### 1. 🧮 3-Zone Tactical Split Console (Calculator View)
-- **Zone 1: Financial Terminal (Inputs & Rates)**:
-  - Big numeric register with mechanical denomination keys (`+50`, `+100`, `+500`, `+1000`).
-  - Tactile 5-way operational mode toggle: `= Equal`, `÷ Items`, `⚖ Shares` (weights `0.5x`–`3x`), `% Percent` (live 100% gauge + Auto-Balance Remainder), and `# Exact` (fixed overrides + Split Remainder Equally).
-  - Expandable Discounts & Tax/GST accordion with flat/percentage vouchers and a **`Tip on: After Discount | Original Bill`** fairness toggle (`tipBasis`).
-  - Per-item **`NO TAX` / `TAX`** exempt toggle in itemized mode so grocery/tax-exempt items never incur tax.
-  - Stepped Gratuity Rate gauge with micro-notes (0% to 25% presets + custom tip).
-- **Zone 2: Crew & Distribution Ledger**:
-  - Interactive group roster with inline member renaming, paid/due toggles, and avatar color stamps.
-  - Granular dish-by-dish order entry with multi-select consumer chips in itemized mode.
-  - **Smart Round-Up**: Rounds individual shares up to the nearest whole integer ($17.40 → $18.00); spare cents are automatically awarded to the server's tip bonus.
-- **Zone 3: Perforated Thermal Register Check (Anchor Slip)**:
-  - Physical thermal check slip with authentic dot-matrix register markings (`REG #04`, `TIME`, `TABLE 07`), subtle desktop 3D hover tilt with paper-sheen highlight (respecting `prefers-reduced-motion` and automatically flattened before PNG export), and thermal paper-feed micro-animation + sound on Save/Export.
-  - **Geometric jagged tear-off bottom edge (`receipt-tear-bottom`)** and stylized barcode graphic.
-  - Monospace accounting breakdown with dot leaders and member share status.
-  - **Action Deck**: 1-click **Copy for WhatsApp** (with celebratory confetti), **Table-Side Share Sheet & QR**, **Download Slip (PNG Image)**, **CSV Sheet Export**, **Print / Save as PDF**, and **UPI Instant QR Code Generator**.
+</div>
 
 ---
 
-### 2. ⚖️ Debt Minimization Ledger ("Who Owes Whom")
-- **Multi-Payer Contributions**: Accurately records who paid what upfront on card or cash.
-- **Net Balance Audit**: Real-time auditing of Creditors (`+$45.00` to receive) vs Debtors (`-$30.00` to pay).
-- **Greedy Debt Minimization Algorithm**: Calculates the absolute minimum number of peer-to-peer bank transfers needed to square everyone up.
-- **Per-Transfer UPI QR & WhatsApp Nudge**: Each minimized transfer (`From ➔ To`) includes direct **QR / Pay** (pre-filled with that creditor's saved UPI ID from the local `quicksplit-upi-directory` + mobile `upi://pay` app link) and 1-tap **Nudge** copy buttons.
-- **1-Click Chat Plan Copy**: Formatted plain-text summary ready to paste directly into group WhatsApp or Slack channels.
+## Visual Showcase
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="./docs/screenshots/calculator-light.png" alt="QuickSplit Pro 3-Zone Tactical Split Console and Thermal Receipt Slip in Light Mode" width="100%" />
+      <p align="center"><strong>01 Calculator (Light Mode)</strong> — 3-Zone console, 5-mode segmented bar &amp; live thermal check slip</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="./docs/screenshots/tabs-dark.png" alt="QuickSplit Pro 05 Tabs Multi-Bill Trip Ledger with Goa Weekend demo loaded in Dark Mode" width="100%" />
+      <p align="center"><strong>05 Tabs (Dark Mode)</strong> — Multi-bill Goa Weekend ledger, running balances &amp; per-transfer UPI QR / Nudge</p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="./docs/screenshots/scanner-ocr.png" alt="QuickSplit Pro dual-mode Receipt Scanner and Smart Paste modal with verified total reconciliation banner" width="72%" />
+      <p align="center"><strong>On-Device Receipt Scanner &amp; Parser</strong> — Lazy-loaded Tesseract.js OCR, High-Contrast Thermal Mode &amp; Grand Total verification</p>
+    </td>
+  </tr>
+</table>
 
 ---
 
-### 3. 📊 Financial Audit & Analytics
-- **Executive KPI Cards**: Total check, average per head, peak consumer, and tax/tip ratio.
-- **Segmented Contribution Proportion Bar**: Interactive visual bar displaying each participant's share percentage of the total bill.
-- **Audited Ledger Table**: Complete spreadsheet breakdown showing Base Share, Discount, Tax, Tip, Total Share, and % of Check.
+## Why QuickSplit Pro?
+
+| Capability | **QuickSplit Pro** | Splitwise | Tricount |
+| :--- | :--- | :--- | :--- |
+| **Account Required** | None — opens directly in browser | Required (email / login) | Optional locally; login for cloud sync |
+| **Offline PWA Support** | Full Workbox precaching + installable app | Limited without connection | Partial offline cache |
+| **Receipt OCR Privacy** | 100% on-device (`tesseract.js` Web Worker) | Server-side processing | Server-side / cloud upload |
+| **Multi-Bill Trip Tabs** | Local-first ledger with undoable repayments | Cloud groups & balances | Cloud-synced tricounts |
+| **Per-Person UPI QR** | Built-in `upi://pay` QR + local VPA directory + WhatsApp nudge | Not built-in | Not built-in |
+| **Zero-Server Share Links** | Deflate-compressed `#share=` & `#tab=` hashes + Scan-to-Join QR | Invite link requires account | Invite link tied to cloud ID |
 
 ---
 
-### 4. 📁 Local Archives & Saved Bills
-- 100% private browser-persisted ledger stored in `localStorage`.
-- Search saved splits by session title or category (`Dining`, `Travel`, `Groceries`, `Office`, `Event`).
-- 1-click **Restore to Workspace** and batch CSV spreadsheet download.
+<a id="features"></a>
+## Core Capabilities
+
+QuickSplit Pro organizes the workflow into five keyboard-accessible views (`01 Calculator`, `02 Settlements`, `03 Analytics`, `04 Saved Bills`, `05 Tabs`):
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>5 Flexible Split Modes</h3>
+      <p>Switch cleanly in <code>01 Calculator</code> (or cycle with <code>M</code>): <strong>Equal</strong>, <strong>Itemized</strong> (with per-item <code>NO TAX</code> toggle), <strong>Weight / Shares</strong> (<code>0.5x–3x</code> presets &amp; steppers), <strong>Percentage</strong> (live 100% gauge + Auto-Balance Remainder), and <strong>Exact Amount</strong> overrides (live Remaining audit + Split Remainder Equally).</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Real-World Fairness Math</h3>
+      <p>Hamilton largest-remainder cent reconciliation eliminates penny drift (<code>₹100 ÷ 3 = ₹33.34 + ₹33.33 + ₹33.33</code>). Supports a <strong>Pre-Discount vs. Post-Discount</strong> tip basis toggle and <strong>Smart Ceiling Round-Up</strong> that credits spare cents to the tip bonus.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Multi-Bill Trip &amp; Flatmate Tabs</h3>
+      <p><code>05 Tabs</code> aggregates multiple equal and itemized bills into one running net-balance ledger. Record partial or full repayments (with one-click undo), load the built-in <strong>Goa Weekend</strong> demo trip, export CSVs, and compute a single minimum transfer plan.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Zero-Server On-Device Receipt OCR</h3>
+      <p>Drop, snap, or paste (<code>Ctrl+V</code>) a receipt screenshot in <strong>Scan / Paste</strong>. A lazy-loaded <code>tesseract.js</code> worker runs locally after Canvas grayscale contrast stretching, parsing multi-column thermal lines, delivery/packaging fees, split <code>CGST</code>/<code>SGST</code>/<code>GST</code>, coupons, and cross-checking against the printed Grand Total.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Frictionless Payments &amp; Table-Side Sharing</h3>
+      <p>Save member VPAs in a local <code>quicksplit-upi-directory</code> for auto-filled per-transfer <strong>QR / Pay</strong> modals (with mobile <code>Open UPI App</code> links) and 1-tap <strong>WhatsApp Nudge</strong> reminders. Share checks or full tabs via compressed <code>#share=</code> / <code>#tab=</code> URLs inside the <strong>Table-Side Share Sheet</strong> with an offline Scan-to-Join QR.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Thermal Craft, Exports &amp; Offline PWA</h3>
+      <p>Industrial Craft typography (<strong>Space Grotesk</strong>, <strong>Manrope</strong>, <strong>Space Mono</strong>) with dark/light parity, Web Audio tactile clicks &amp; paper-feed audio, subtle ±3.5° 3D-tilt thermal receipt preview (automatically flattened before PNG export), CSV/PDF exports, and full Workbox service worker precaching with install prompt support.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 
-### 5. 🔗 Table-Side Share Sheet & Deep-Link State Sharing (`#share=` & `#tab=`)
-- Encodes complete single-check sessions (`#share=...`) or full Multi-Bill Trip Tabs (`#tab=...`) into compressed deflate-raw / URL-safe Base64 URLs.
-- Opens a **Table-Side Share Sheet** with an offline Scan-to-Join QR code (plus automatic density warnings for extra-large multi-bill tabs), **Copy Link**, **Copy Text Summary**, and **Native Web Share** — zero database, zero server tracking, zero login required.
+<a id="architecture"></a>
+## Architecture & Project Tree
 
----
-
-### 6. 📸 On-Device Receipt Photo Scanner (OCR) & Smart Paste
-- Paste raw bill text from SMS/Swiggy/Zomato/Uber Eats **or** drop/snap/paste a thermal receipt photo right inside the browser.
-- Runs `tesseract.js` lazily on-device with client-side Canvas contrast enhancement (**High-Contrast Thermal Mode**), detects multi-column quantities, delivery/packaging fees, split `CGST`/`SGST`/`GST`, and discounts, and reconciles parsed items against the printed Grand Total.
-
----
-
-### 7. 📱 Installable Offline-First PWA
-- Configured with `vite-plugin-pwa` (Workbox `generateSW`) to precache app bundles, SVG icons, and Google Fonts (`CacheFirst`) for identical rendering offline.
-- Exposes an **Install App** trigger (`beforeinstallprompt`) and live `OFFLINE READY` / `OFFLINE MODE` status badges.
-
----
-
-## 📁 Repository Structure
-
-```
+```text
 Quicksplit/
-├── index.html                  # Root HTML entry point (Space Grotesk, Manrope, Space Mono)
-├── package.json                # Dependencies, test runners & benchmark scripts
-├── vite.config.js              # Vite and Tailwind CSS v4 configuration
-├── assets/                     # Vector brand marks, icons, manifest, and dining presets
-│   ├── favicon.svg             # Terracotta division badge
-│   ├── icon-192.svg            # 192px PWA maskable icon
-│   ├── icon-512.svg            # 512px PWA maskable icon
-│   ├── site.webmanifest        # Progressive Web App manifest
-│   └── sample-receipts.json    # 5 rich dining & travel presets (Pizza, Sushi, Brunch, Roadtrip, Coffee)
-├── scripts/                    # Automated testing and benchmark scripts
-│   ├── verify-math.js          # Mathematical, parser & share-link verification suite
-│   └── benchmark.js            # High-throughput performance benchmark (>50,000 ops/sec)
-├── src/                        # Modern React 19 Application
-│   ├── components/             # Modular UI components
-│   │   ├── Navbar.jsx                  # Industrial masthead with segmented dock and status indicators
-│   │   ├── SessionHeader.jsx           # Event title editor, category dropdown & live audit chips
-│   │   ├── EqualSplitForm.jsx          # Numeric terminal display & mechanical quick-add chips
-│   │   ├── CustomSplitForm.jsx         # Weighted Shares, Percentage & Exact Amount Override editors
-│   │   ├── ItemizedSplitForm.jsx       # Dishes/drinks order entry, tax-exempt toggle & friend tags
-│   │   ├── TaxAndDiscount.jsx          # Discounts, vouchers and Sales Tax / GST selector
-│   │   ├── TipSelector.jsx             # Stepped gratuity gauge & custom tip input
-│   │   ├── GroupManager.jsx            # Member stepper, inline rename, paid stamps & round-up switch
-│   │   ├── PayerAllocationControls.jsx # Shared single/multi-payer allocation editor
-│   │   ├── ReceiptCard.jsx             # Thermal paper ticket with jagged tear edge, barcode & action deck
-│   │   ├── SettlementLedgerView.jsx    # "Who Owes Whom" balance matrix & debt minimizer
-│   │   ├── AnalyticsView.jsx           # Financial audit analytics, segmented bar & audit spreadsheet
-│   │   ├── HistoryView.jsx             # Local archives ledger with search & 1-click restore
-│   │   ├── TabsView.jsx                # Multi-bill Trip & Flatmate Tabs running ledger
-│   │   ├── TabPickerPopover.jsx        # Save-to-Tab selector & inline tab creator popover
-│   │   ├── SettlementModal.jsx         # Quick settlement dialog with per-transfer QR & Nudge
-│   │   ├── ShareSheetModal.jsx         # Table-side offline QR, Copy Link & Native Share modal
-│   │   ├── SmartPasteModal.jsx         # Dual-mode Receipt Scanner (On-Device OCR) & Smart Paste modal
-│   │   ├── SampleReceiptsModal.jsx     # Preset dining scenarios loader modal
-│   │   ├── HelpModal.jsx               # Keyboard shortcuts, math rules & documentation modal
-│   │   ├── UpiModal.jsx                # 100% offline UPI QR generator, directory & WhatsApp nudge
-│   │   ├── Footer.jsx                  # Shortcuts pill, PWA offline badge & privacy notice
-│   │   └── BackToTop.jsx               # Floating scroll-to-top button
-│   ├── hooks/                  # Custom React hooks
-│   │   ├── useAudioHaptics.js          # Musical synthesizer chimes & click haptics
-│   │   ├── usePwaInstall.js            # PWA install prompt, offline status & SW lifecycle hook
-│   │   ├── useSplitKeyboardShortcuts.js# Global workspace keyboard shortcut listener
-│   │   ├── useTabs.js                  # LocalStorage multi-bill trip/flatmate tabs manager
-│   │   └── useTheme.js                 # High-contrast dark/light synchronization
-│   ├── utils/                  # Mathematical engines & utilities
-│   │   ├── index.js                    # Clean barrel export for all client utilities
-│   │   ├── currency.js                 # Intl.NumberFormat currency & tip percentage formatters
-│   │   ├── math.js                     # Equal and itemized math with largest-remainder cent reconciliation
-│   │   ├── settlement.js               # Payer balance builder & multi-payer debt minimization algorithm
-│   │   ├── tabs.js                     # Multi-bill tab aggregation, WhatsApp & CSV exporters
-│   │   ├── upi.js                      # Per-member UPI directory, URI builder & nudge formatter
-│   │   ├── ocrPreprocess.js            # Offscreen Canvas grayscale & contrast thermal receipt preprocessor
-│   │   ├── ocr.js                      # Lazy-loaded on-device Tesseract.js worker manager
-│   │   ├── parser.js                   # OCR-hardened receipt parser & Grand Total reconciliation
-│   │   ├── receipt.js                  # Monospace receipt summary & settlement plan formatter
-│   │   ├── csv.js                      # RFC-4180 Blob spreadsheet exporter
-│   │   ├── storage.js                  # Safe localStorage persistence & history entry helpers
-│   │   └── shareLink.js                # UTF-8 URL-safe Base64 / deflate-raw session & #tab= encoder/decoder
-│   ├── constants/              # Application constants, currencies & presets
-│   │   └── index.js                    # Currencies, presets, and Craft Studio color palette
-│   ├── index.css               # Tailwind CSS v4, hard shadows & thermal tear clip-path
-│   ├── main.jsx                # React DOM root mounting
-│   └── App.jsx                 # Master application conductor & single source of payer state
+├── index.html                  # Root HTML entry (fonts & dark-mode pre-paint guard)
+├── package.json                # Dependencies, test runner, benchmark & Vite scripts
+├── vite.config.js              # Vite 8, Tailwind CSS v4 & Workbox PWA config
+├── assets/                     # Source SVG icons, manifest & preset JSON
+│   ├── favicon.svg
+│   ├── icon-192.svg
+│   ├── icon-512.svg
+│   ├── sample-receipts.json
+│   └── site.webmanifest
+├── public/assets/              # Static icons copied verbatim & precached by Workbox
+│   ├── favicon.svg
+│   ├── icon-192.svg
+│   └── icon-512.svg
+├── docs/screenshots/           # README visual showcase captures (1440x900)
+│   ├── calculator-light.png
+│   ├── scanner-ocr.png
+│   └── tabs-dark.png
+├── scripts/
+│   ├── verify-math.js          # 15-suite verification script (101 assertions)
+│   └── benchmark.js            # Performance benchmark suite
+└── src/
+    ├── App.jsx                 # Root state coordinator (single source of truth)
+    ├── index.css               # Tailwind v4 tokens, hard shadows & thermal animations
+    ├── main.jsx                # React 19 root mount
+    ├── constants/
+    │   └── index.js            # 9 currencies, presets & neutral random member pool
+    ├── hooks/
+    │   ├── useAudioHaptics.js          # Web Audio API ticks, chimes & thermal paper-feed sound
+    │   ├── usePwaInstall.js            # beforeinstallprompt, online/offline state & SW lifecycle
+    │   ├── useSplitKeyboardShortcuts.js# Global workspace shortcut listener
+    │   ├── useTabs.js                  # localStorage multi-bill trip/flatmate tabs hook
+    │   └── useTheme.js                 # Persistent light/dark theme hook
+    ├── components/
+    │   ├── AnalyticsView.jsx           # 03 Analytics KPI cards, bar & audit spreadsheet
+    │   ├── BackToTop.jsx               # Scroll-to-top button
+    │   ├── CustomSplitForm.jsx         # Shares, Percent & Exact Amount editors
+    │   ├── EqualSplitForm.jsx          # Numeric register & quick-add denomination keys
+    │   ├── Footer.jsx                  # Shortcuts pill, OFFLINE READY / OFFLINE MODE & Install trigger
+    │   ├── GroupManager.jsx            # Member stepper, inline rename, UPI popover & round-up toggle
+    │   ├── HelpModal.jsx               # Shortcuts & rules guide
+    │   ├── HistoryView.jsx             # 04 Saved Bills archive with search, restore & Add to Tab
+    │   ├── ItemizedSplitForm.jsx       # Dish list, consumer chips & per-item NO TAX toggle
+    │   ├── Navbar.jsx                  # Masthead, 01–05 dock, currency, Share & Install App
+    │   ├── PayerAllocationControls.jsx # Controlled single/multi-payer allocation inputs
+    │   ├── ReceiptCard.jsx             # Perforated thermal check, 3D hover tilt & export deck
+    │   ├── SampleReceiptsModal.jsx     # Sample receipt template loader
+    │   ├── SessionHeader.jsx           # Session title, category, Scan / Paste & Save to Tab
+    │   ├── SettlementLedgerView.jsx    # 02 Settlements balance matrix & per-transfer QR / Nudge
+    │   ├── SettlementModal.jsx         # Quick settlement dialog with QR / Pay & Nudge
+    │   ├── ShareSheetModal.jsx         # Table-Side Share Sheet with Scan-to-Join QR & payload metrics
+    │   ├── SmartPasteModal.jsx         # Dual-mode OCR photo scanner & text parser modal
+    │   ├── TabPickerPopover.jsx        # Save-to-Tab selector & inline creator
+    │   ├── TabsView.jsx                # 05 Tabs multi-bill ledger, repayments & member UPI editor
+    │   ├── TaxAndDiscount.jsx          # Vouchers, tax/GST & pre/post-discount tip basis toggle
+    │   ├── TipSelector.jsx             # Stepped tip presets & custom rate input
+    │   └── UpiModal.jsx                # Offline UPI QR generator, directory sync & WhatsApp nudge
+    └── utils/
+        ├── index.js            # Barrel exports
+        ├── csv.js              # RFC-4180 CSV exporter
+        ├── currency.js         # Intl.NumberFormat currency & tip formatters
+        ├── math.js             # 5-mode math engine & largest-remainder reconciliation
+        ├── ocr.js              # Lazy-loaded Tesseract.js worker manager
+        ├── ocrPreprocess.js    # Offscreen Canvas grayscale & contrast enhancer
+        ├── parser.js           # OCR-hardened receipt parser & total reconciliation
+        ├── receipt.js          # Monospace WhatsApp/chat receipt & settlement formatters
+        ├── settlement.js       # Net balance builder & greedy debt minimizer
+        ├── shareLink.js        # Versioned UTF-8 Base64URL / deflate-raw #share= & #tab= codec
+        ├── storage.js          # Safe localStorage wrappers & history entry serializer
+        ├── tabs.js             # Multi-bill ledger aggregator, demo trip & CSV/chat exporters
+        └── upi.js              # Per-member UPI directory, URI builder & nudge formatter
 ```
 
----
-
-## ⌨️ Keyboard Shortcuts
-
-| Key | Action |
-|:---:|:---|
-| `1` | Switch to **Calculator** view |
-| `2` | Switch to **Settlements** view |
-| `3` | Switch to **Analytics** view |
-| `4` | Switch to **Saved Bills** view |
-| `5` | Switch to **05 Tabs** (Multi-bill Trip & Flatmate ledger) view |
-| `M` | Cycle split mode (`Equal` → `Items` → `Shares` → `Percent` → `Exact`) |
-| `T` | Toggle Dark / Light theme |
-| `C` | Instant Copy formatted receipt summary (with confetti) |
-| `S` | Save current calculation to local archive |
-| `R` | Reset / zero current bill |
-| `?` | Open Help & Keyboard Shortcuts guide |
+> **Engineering Highlights**
+> - **Pure Math Engine ([`src/utils/math.js`](./src/utils/math.js)):** Zero DOM or React coupling. Every split mode funnels through `reconcileAmountsByLargestRemainder()` so allocated integer cents sum strictly to `rawTotal`, while tax-exempt items exclude only those items' discounted base from tax.
+> - **Greedy Debt Minimizer ([`src/utils/settlement.js`](./src/utils/settlement.js)):** Matches largest creditor against largest debtor in a single pass to produce the minimal set of peer-to-peer transfers, driven from lifted payer state in `src/App.jsx`.
+> - **Lazy-Loaded OCR Chunk ([`src/utils/ocr.js`](./src/utils/ocr.js)):** `tesseract.js` is imported strictly inside an async worker initializer (`await import("tesseract.js")`), keeping the OCR engine in its own split Vite chunk (~17 kB wrapper) until a user clicks **Scan Photo**.
+> - **Deflated State Serialization ([`src/utils/shareLink.js`](./src/utils/shareLink.js)):** Encodes v2 `#share=` and `#tab=` hashes with URL-safe Base64 and optional browser-native `CompressionStream("deflate-raw")` while preserving full backward compatibility with unversioned v1 links.
 
 ---
 
-## 🧪 Mathematical Verification & Benchmarks
-
-Run the automated test suite and high-throughput benchmark:
+<a id="quick-start"></a>
+## Quick Start
 
 ```bash
-# Run automated verification suite (101 tests)
-npm test
+# 1. Clone the repository
+git clone https://github.com/aryanshaurya1012-collab/Quicksplit.git
+cd Quicksplit
 
-# Run sub-millisecond calculation benchmark
-npm run benchmark
+# 2. Install dependencies
+npm install
 
-# Build production bundle
-npm run build
+# 3. Start local dev server (http://localhost:5173)
+npm run dev
 ```
+
+### Scripts
+
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Start Vite development server with HMR on port `5173` |
+| `npm test` | Run [`scripts/verify-math.js`](./scripts/verify-math.js) (15 suites, **101 assertions**) |
+| `npm run benchmark` | Run [`scripts/benchmark.js`](./scripts/benchmark.js) (10,000-op runs across math, settlement & parser) |
+| `npm run build` | Build production bundle + Workbox `sw.js` & `manifest.webmanifest` into `dist/` |
+| `npm run preview` | Preview the production build locally |
 
 ---
 
-## 🔒 Privacy & Offline Guarantee
+<a id="keyboard-shortcuts"></a>
+## Keyboard Shortcuts
 
-QuickSplit Pro executes **100% on your device**. All math computations, receipt image exports, QR codes, and session deep-links are processed entirely in client-side memory. Zero bill amounts, names, or payment details ever leave your browser.
+| Key | Action |
+| :---: | :--- |
+| `1` | Switch to **01 Calculator** |
+| `2` | Switch to **02 Settlements** |
+| `3` | Switch to **03 Analytics** |
+| `4` | Switch to **04 Saved Bills** |
+| `5` | Switch to **05 Tabs** |
+| `M` | Cycle split mode (`Equal` → `Items` → `Shares` → `Percent` → `Exact`) |
+| `T` | Toggle Light / Dark theme |
+| `C` | Copy formatted receipt summary (with confetti) |
+| `S` | Save current bill to local archive |
+| `R` | Reset current workspace |
+| `?` | Open Help & Shortcuts modal |
+
+---
+
+<a id="math--privacy"></a>
+## Privacy & Offline Guarantee
+
+QuickSplit Pro executes **100% in your browser**. Bill math, `localStorage` persistence, multi-bill tabs, UPI VPAs, QR generation, PNG exports, receipt OCR, and `#share=` / `#tab=` URLs never touch a backend server. There are no accounts, no analytics scripts, and no external API requests for user data. Workbox precaches the app shell and fonts (`CacheFirst`) so it stays fast and usable offline.
+
+---
+
+## Contributing & License
+
+Issues and pull requests are welcome — please run `npm test` and `npm run build` before submitting changes, and keep new math or parser logic covered in [`scripts/verify-math.js`](./scripts/verify-math.js).
+
+Released under the **MIT License** (see `license` field in [`package.json`](./package.json)).
