@@ -16,6 +16,9 @@ export function buildPartyWithBalances({
 }) {
   const safeFriends = Array.isArray(friends) ? friends : [];
   const isItemized = splitMode === "itemized";
+  const hasBreakdown =
+    isItemized || splitMode === "shares" || splitMode === "percent" || splitMode === "exact";
+  const sourceBreakdown = isItemized ? itemizedSplit.breakdown : activeSplit.breakdown;
   const totalCheck = isItemized
     ? Number(itemizedSplit.total) || 0
     : Number(activeSplit.total) || 0;
@@ -27,8 +30,8 @@ export function buildPartyWithBalances({
 
   return safeFriends.map((friend, index) => {
     let fairShare = 0;
-    if (isItemized) {
-      const itemFriend = (itemizedSplit.breakdown || []).find((b) => b.id === friend.id);
+    if (hasBreakdown && Array.isArray(sourceBreakdown)) {
+      const itemFriend = sourceBreakdown.find((b) => b.id === friend.id);
       fairShare = itemFriend ? Number(itemFriend.totalShare) || 0 : 0;
     } else if (Array.isArray(activeSplit.shares) && typeof activeSplit.shares[index] === "number") {
       fairShare = activeSplit.shares[index];

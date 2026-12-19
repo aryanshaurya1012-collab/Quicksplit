@@ -23,6 +23,8 @@ export default function AnalyticsView({
   playTick
 }) {
   const isItemized = splitMode === "itemized";
+  const hasCustomBreakdown =
+    splitMode === "shares" || splitMode === "percent" || splitMode === "exact";
   const totalCheck = isItemized ? itemizedSplit.total : activeSplit.total;
   const subtotal = isItemized ? itemizedSplit.subtotal : activeSplit.bill;
   const taxAmount = isItemized ? itemizedSplit.taxAmount : activeSplit.taxAmount;
@@ -31,6 +33,9 @@ export default function AnalyticsView({
   const breakdown = useMemo(() => {
     if (isItemized && itemizedSplit.breakdown) {
       return itemizedSplit.breakdown;
+    }
+    if (hasCustomBreakdown && Array.isArray(activeSplit.breakdown)) {
+      return activeSplit.breakdown;
     }
 
     const baseList = partyWithShares.length > 0 ? partyWithShares : friends;
@@ -42,7 +47,7 @@ export default function AnalyticsView({
       tipShare: activeSplit.tipShares?.[idx] ?? (activeSplit.tipAmount || 0) / (friends.length || 1),
       totalShare: f.totalShare ?? activeSplit.shares?.[idx] ?? activeSplit.perPerson ?? 0
     }));
-  }, [isItemized, itemizedSplit, activeSplit, partyWithShares, friends]);
+  }, [isItemized, hasCustomBreakdown, itemizedSplit, activeSplit, partyWithShares, friends]);
 
   const highestSpender = useMemo(() => {
     if (!breakdown || breakdown.length === 0) return null;

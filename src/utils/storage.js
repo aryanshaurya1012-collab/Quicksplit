@@ -48,6 +48,8 @@ export function createHistoryEntry({
   discountVal,
   discountType,
   taxPercent,
+  tipBasis = "post-discount",
+  customSplitValues = {},
   currency,
   items,
   friends,
@@ -67,6 +69,11 @@ export function createHistoryEntry({
     taxAmount: activeSplit.taxAmount,
     tipPercent: activeSplit.tipPercent,
     tipAmount: activeSplit.tipAmount,
+    tipBasis,
+    customSplitValues:
+      splitMode === "shares" || splitMode === "percent" || splitMode === "exact"
+        ? customSplitValues
+        : undefined,
     total: activeSplit.total,
     people: friends.length,
     perPerson: activeSplit.perPerson,

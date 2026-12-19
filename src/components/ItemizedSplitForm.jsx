@@ -34,6 +34,7 @@ export default function ItemizedSplitForm({
       id: `item_${Date.now()}`,
       name: itemName.trim(),
       price: String(priceNum),
+      taxExempt: false,
       sharedBy: friends.map((f) => f.id)
     };
     setItems((prev) => [...prev, newItem]);
@@ -56,6 +57,16 @@ export default function ItemizedSplitForm({
         const updated = exists ? current.filter((id) => id !== friendId) : [...current, friendId];
         return { ...item, sharedBy: updated };
       })
+    );
+  };
+
+  // Toggle tax-exempt flag on dish
+  const handleToggleTaxExempt = (itemId) => {
+    playTick();
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === itemId ? { ...item, taxExempt: !item.taxExempt } : item
+      )
     );
   };
 
@@ -168,7 +179,19 @@ export default function ItemizedSplitForm({
                 <span className="font-bold text-xs truncate text-[#1f1d1a] dark:text-white">
                   {item.name}
                 </span>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleTaxExempt(item.id)}
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase border cursor-pointer transition-colors ${
+                      item.taxExempt
+                        ? "bg-[#0d9488]/15 text-[#0d9488] border-[#0d9488]/40"
+                        : "bg-[#f5f2eb] dark:bg-white/5 text-[#756f68] border-[#ded8cb] dark:border-white/10 hover:border-[#d97706]"
+                    }`}
+                    title={item.taxExempt ? "Exempt from tax — click to tax this item" : "Taxable item — click to mark tax-exempt"}
+                  >
+                    {item.taxExempt ? "NO TAX" : "TAX"}
+                  </button>
                   <span className="font-mono font-black text-sm text-[#e05332] dark:text-[#f97316]">
                     {formatCurrency(parseFloat(item.price) || 0, currency)}
                   </span>

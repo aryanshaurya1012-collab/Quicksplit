@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import confetti from "canvas-confetti";
-import { Sparkles, Users, Receipt } from "lucide-react";
+import { Sparkles, Users, Receipt, Scale, Percent, Hash } from "lucide-react";
 
 import {
   CURRENCIES,
@@ -13,6 +13,8 @@ import {
   formatCurrency,
   calculateSplit,
   calculateItemizedSplit,
+  calculateCustomSplit,
+  reconcileAmountsByLargestRemainder,
   buildReceiptSummary,
   buildPartyWithBalances,
   calculateSettlements,
@@ -43,6 +45,7 @@ import Navbar from "./components/Navbar";
 import SessionHeader from "./components/SessionHeader";
 import EqualSplitForm from "./components/EqualSplitForm";
 import ItemizedSplitForm from "./components/ItemizedSplitForm";
+import CustomSplitForm from "./components/CustomSplitForm";
 import TaxAndDiscount from "./components/TaxAndDiscount";
 import TipSelector from "./components/TipSelector";
 import GroupManager from "./components/GroupManager";
@@ -75,7 +78,8 @@ export default function App() {
     playTipChime,
     playSuccessChime,
     playTick,
-    playBlipDown
+    playBlipDown,
+    playPaperFeed
   } = useAudioHaptics();
 
   const [currentTab, setCurrentTab] = useState("calc");
@@ -97,6 +101,13 @@ export default function App() {
   const [discountVal, setDiscountVal] = useState(0);
   const [discountType, setDiscountType] = useState("percent");
   const [taxPercent, setTaxPercent] = useState(0);
+  const [tipBasis, setTipBasis] = useState("post-discount");
+  const [customSplitValues, setCustomSplitValues] = useState({
+    shares: {},
+    percent: {},
+    exact: {}
+  });
+  const [receiptFeedCount, setReceiptFeedCount] = useState(0);
 
   // Single Source of Truth for Participants & Payer State
   const [friends, setFriends] = useState(() => createRandomFriends(4));
@@ -212,6 +223,13 @@ export default function App() {
       setDiscountVal(restored.discountVal ?? 0);
       setDiscountType(restored.discountType || "percent");
       setTaxPercent(restored.taxPercent ?? 0);
+      setTipBasis(restored.tipBasis === "pre-discount" ? "pre-discount" : "post-discount");
+      if (restored.customSplitValues && restored.splitMode && ["shares", "percent", "exact"].includes(restored.splitMode)) {
+        setCustomSplitValues((prev) => ({
+          ...prev,
+          [restored.splitMode]: restored.customSplitValues
+        }));
+      }
 
       if (Array.isArray(restored.friends) && restored.friends.length > 0) {
         setFriends(restored.friends);
@@ -256,35 +274,67 @@ export default function App() {
   }, [isCustomTip, customTipInput, tipPercent]);
 
   const equalSplit = useMemo(
-    () => calculateSplit(numericBill, activeTipRate, friends.length, roundUp, taxPercent, discountVal, discountType),
-    [numericBill, activeTipRate, friends.length, roundUp, taxPercent, discountVal, discountType]
+    () =>
+      calculateSplit(numericBill, activeTipRate, friends.length, roundUp, taxPercent, discountVal, discountType, {
+        tipBasis
+      }),
+    [numericBill, activeTipRate, friends.length, roundUp, taxPercent, discountVal, discountType, tipBasis]
   );
 
   const itemizedSplit = useMemo(
-    () => calculateItemizedSplit(items, activeTipRate, friends, roundUp, taxPercent, discountVal, discountType),
-    [items, activeTipRate, friends, roundUp, taxPercent, discountVal, discountType]
+    () =>
+      calculateItemizedSplit(items, activeTipRate, friends, roundUp, taxPercent, discountVal, discountType, {
+        tipBasis
+      }),
+    [items, activeTipRate, friends, roundUp, taxPercent, discountVal, discountType, tipBasis]
   );
 
+  const customSplit = useMemo(() => {
+    const mode = splitMode === "shares" || splitMode === "percent" || splitMode === "exact" ? splitMode : "shares";
+    return calculateCustomSplit({
+      bill: numericBill,
+      tipPercent: activeTipRate,
+      friends,
+      mode,
+      customValues: customSplitValues[mode] || {},
+      roundUp,
+      taxPercent,
+      discountVal,
+      discountType,
+      tipBasis
+    });
+  }, [splitMode, numericBill, activeTipRate, friends, customSplitValues, roundUp, taxPercent, discountVal, discountType, tipBasis]);
+
   const activeSplit = useMemo(() => {
-    if (splitMode !== "itemized") return equalSplit;
-    return {
-      bill: itemizedSplit.subtotal,
-      discountVal: itemizedSplit.discountVal,
-      discountType: itemizedSplit.discountType,
-      discountAmount: itemizedSplit.discountAmount,
-      discountedSubtotal: itemizedSplit.discountedSubtotal,
-      taxPercent: itemizedSplit.taxPercent,
-      taxAmount: itemizedSplit.taxAmount,
-      tipPercent: itemizedSplit.tipPercent,
-      tipAmount: itemizedSplit.tipAmount,
-      total: itemizedSplit.total,
-      rawTotal: itemizedSplit.rawTotal,
-      people: friends.length,
-      perPerson: friends.length > 0 ? itemizedSplit.total / friends.length : 0,
-      isRounded: itemizedSplit.isRounded,
-      roundingDifference: itemizedSplit.roundingDifference
-    };
-  }, [splitMode, equalSplit, itemizedSplit, friends.length]);
+    if (splitMode === "itemized") {
+      return {
+        bill: itemizedSplit.subtotal,
+        discountVal: itemizedSplit.discountVal,
+        discountType: itemizedSplit.discountType,
+        discountAmount: itemizedSplit.discountAmount,
+        discountedSubtotal: itemizedSplit.discountedSubtotal,
+        taxPercent: itemizedSplit.taxPercent,
+        taxAmount: itemizedSplit.taxAmount,
+        tipPercent: itemizedSplit.tipPercent,
+        tipAmount: itemizedSplit.tipAmount,
+        tipBasis: itemizedSplit.tipBasis,
+        total: itemizedSplit.total,
+        rawTotal: itemizedSplit.rawTotal,
+        people: friends.length,
+        perPerson: friends.length > 0 ? itemizedSplit.total / friends.length : 0,
+        isRounded: itemizedSplit.isRounded,
+        roundingDifference: itemizedSplit.roundingDifference,
+        shares: itemizedSplit.shares,
+        discountedShares: itemizedSplit.discountedShares,
+        tipShares: itemizedSplit.tipShares,
+        breakdown: itemizedSplit.breakdown
+      };
+    }
+    if (splitMode === "shares" || splitMode === "percent" || splitMode === "exact") {
+      return customSplit;
+    }
+    return equalSplit;
+  }, [splitMode, equalSplit, itemizedSplit, customSplit, friends.length]);
 
   const partyWithShares = useMemo(
     () =>
@@ -333,6 +383,11 @@ export default function App() {
       discountVal,
       discountType,
       taxPercent,
+      tipBasis,
+      customSplitValues:
+        splitMode === "shares" || splitMode === "percent" || splitMode === "exact"
+          ? customSplitValues[splitMode] || {}
+          : undefined,
       payerMode,
       singlePayerId: effectiveSinglePayerId,
       friends,
@@ -370,6 +425,8 @@ export default function App() {
     discountVal,
     discountType,
     taxPercent,
+    tipBasis,
+    customSplitValues,
     payerMode,
     effectiveSinglePayerId,
     friends,
@@ -395,6 +452,11 @@ export default function App() {
         discountVal,
         discountType,
         taxPercent,
+        tipBasis,
+        customSplitValues:
+          splitMode === "shares" || splitMode === "percent" || splitMode === "exact"
+            ? customSplitValues[splitMode] || {}
+            : undefined,
         currency,
         items,
         friends,
@@ -404,6 +466,8 @@ export default function App() {
 
       setHistory((prev) => [entry, ...prev.filter((i) => i.id !== entry.id)].slice(0, 20));
       if (!silent) {
+        setReceiptFeedCount((c) => c + 1);
+        playPaperFeed();
         playSuccessChime();
         showToast("Check saved to local history! 💾");
       }
@@ -416,12 +480,15 @@ export default function App() {
       discountVal,
       discountType,
       taxPercent,
+      tipBasis,
+      customSplitValues,
       currency,
       items,
       friends,
       payerMode,
       effectiveSinglePayerId,
       showToast,
+      playPaperFeed,
       playSuccessChime
     ]
   );
@@ -508,6 +575,13 @@ export default function App() {
       setDiscountVal(item.discountVal ?? 0);
       setDiscountType(item.discountType || "percent");
       setTaxPercent(item.taxPercent ?? 0);
+      setTipBasis(item.tipBasis === "pre-discount" ? "pre-discount" : "post-discount");
+      if (item.customSplitValues && ["shares", "percent", "exact"].includes(restoredMode)) {
+        setCustomSplitValues((prev) => ({
+          ...prev,
+          [restoredMode]: item.customSplitValues
+        }));
+      }
 
       if (restoredMode === "itemized" && Array.isArray(item.items)) {
         setItems(item.items);
@@ -613,6 +687,8 @@ export default function App() {
         singlePayerId: effectiveSinglePayerId
       });
       addBillToTab(tabId, snapshot);
+      setReceiptFeedCount((c) => c + 1);
+      playPaperFeed();
       playSuccessChime();
       const targetName = tabs.find((t) => t.id === tabId)?.name || "Tab";
       showToast(`Saved "${sessionTitle}" to ${targetName} 🧳`);
@@ -808,11 +884,52 @@ export default function App() {
     onToggleTheme: toggleTheme,
     onToggleMode: () => {
       playTick();
-      setSplitMode((prev) => (prev === "equal" ? "itemized" : "equal"));
+      const modes = ["equal", "itemized", "shares", "percent", "exact"];
+      setSplitMode((prev) => {
+        const nextIdx = (modes.indexOf(prev) + 1) % modes.length;
+        return modes[nextIdx];
+      });
     },
     onReset: handleReset,
     onOpenHelp: () => setShowHelpModal(true)
   });
+
+  const handleSelectSplitMode = useCallback(
+    (nextMode) => {
+      playTick();
+      if (nextMode === "percent") {
+        const existing = customSplitValues.percent || {};
+        const hasAny = friends.some((f) => existing[f.id] !== undefined && existing[f.id] !== "");
+        if (!hasAny && friends.length > 0) {
+          const equalPcts = reconcileAmountsByLargestRemainder(
+            friends.map(() => 1),
+            100
+          );
+          const seeded = {};
+          friends.forEach((f, idx) => {
+            seeded[f.id] = equalPcts[idx];
+          });
+          setCustomSplitValues((prev) => ({ ...prev, percent: seeded }));
+        }
+      } else if (nextMode === "exact") {
+        const existing = customSplitValues.exact || {};
+        const hasAny = friends.some((f) => existing[f.id] !== undefined && existing[f.id] !== "");
+        if (!hasAny && friends.length > 0 && activeSplit.discountedSubtotal > 0) {
+          const equalBases = reconcileAmountsByLargestRemainder(
+            friends.map(() => 1),
+            activeSplit.discountedSubtotal
+          );
+          const seeded = {};
+          friends.forEach((f, idx) => {
+            seeded[f.id] = equalBases[idx];
+          });
+          setCustomSplitValues((prev) => ({ ...prev, exact: seeded }));
+        }
+      }
+      setSplitMode(nextMode);
+    },
+    [playTick, customSplitValues, friends, activeSplit.discountedSubtotal]
+  );
 
   const taxDiscountPanel = (
     <TaxAndDiscount
@@ -822,6 +939,8 @@ export default function App() {
       setDiscountType={setDiscountType}
       taxPercent={taxPercent}
       setTaxPercent={setTaxPercent}
+      tipBasis={tipBasis}
+      setTipBasis={setTipBasis}
       currency={currency}
       discountAmount={activeSplit.discountAmount}
       taxAmount={activeSplit.taxAmount}
@@ -904,48 +1023,61 @@ export default function App() {
               <div className="mb-6 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#15171c] p-3.5 sm:p-4 rounded-xl border-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-[#e05332] text-white flex items-center justify-center font-mono font-black text-lg border-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard-sm">
-                      {splitMode === "equal" ? "=" : "÷"}
+                    <div className="w-10 h-10 rounded-lg bg-[#e05332] text-white flex items-center justify-center font-mono font-black text-lg border-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard-sm shrink-0">
+                      {splitMode === "equal"
+                        ? "="
+                        : splitMode === "itemized"
+                        ? "÷"
+                        : splitMode === "shares"
+                        ? "⚖"
+                        : splitMode === "percent"
+                        ? "%"
+                        : "#"}
                     </div>
                     <div>
                       <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#e05332] dark:text-[#f97316] block">
                         Operational Mode
                       </span>
                       <h2 className="text-lg sm:text-xl font-black font-heading tracking-tight text-[#1c1917] dark:text-[#f5f2eb]">
-                        {splitMode === "equal" ? "Equal Division Terminal" : "Itemized Consumer Ledger"}
+                        {splitMode === "equal"
+                          ? "Equal Division Terminal"
+                          : splitMode === "itemized"
+                          ? "Itemized Consumer Ledger"
+                          : splitMode === "shares"
+                          ? "Weighted Share Allocator"
+                          : splitMode === "percent"
+                          ? "Percentage Split Terminal"
+                          : "Exact Amount Override Ledger"}
                       </h2>
                     </div>
                   </div>
 
-                  <div className="flex items-center p-1 rounded-lg bg-[#ede7dc] dark:bg-[#0f1115] border-2 border-[#1c1917] dark:border-[#2e323b]">
-                    <button
-                      onClick={() => {
-                        playTick();
-                        setSplitMode("equal");
-                      }}
-                      className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-mono font-bold transition-all cursor-pointer ${
-                        splitMode === "equal"
-                          ? "bg-white dark:bg-[#1e2129] text-[#e05332] shadow-hard-sm"
-                          : "text-[#756f68] hover:text-[#1c1917] dark:hover:text-white"
-                      }`}
-                    >
-                      <Users className="w-3.5 h-3.5" />
-                      = Equal Split
-                    </button>
-                    <button
-                      onClick={() => {
-                        playTick();
-                        setSplitMode("itemized");
-                      }}
-                      className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-mono font-bold transition-all cursor-pointer ${
-                        splitMode === "itemized"
-                          ? "bg-white dark:bg-[#1e2129] text-[#0d9488] shadow-hard-sm"
-                          : "text-[#756f68] hover:text-[#1c1917] dark:hover:text-white"
-                      }`}
-                    >
-                      <Receipt className="w-3.5 h-3.5" />
-                      ÷ Itemized Check
-                    </button>
+                  <div className="flex items-center flex-wrap sm:flex-nowrap gap-1 p-1 rounded-lg bg-[#ede7dc] dark:bg-[#0f1115] border-2 border-[#1c1917] dark:border-[#2e323b] overflow-x-auto">
+                    {[
+                      { id: "equal", label: "= Equal", icon: Users, activeColor: "text-[#e05332]" },
+                      { id: "itemized", label: "÷ Items", icon: Receipt, activeColor: "text-[#0d9488]" },
+                      { id: "shares", label: "⚖ Shares", icon: Scale, activeColor: "text-[#e05332]" },
+                      { id: "percent", label: "% Percent", icon: Percent, activeColor: "text-[#0d9488]" },
+                      { id: "exact", label: "# Exact", icon: Hash, activeColor: "text-[#d97706]" }
+                    ].map((m) => {
+                      const Icon = m.icon;
+                      const active = splitMode === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => handleSelectSplitMode(m.id)}
+                          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[11px] font-mono font-bold transition-all cursor-pointer whitespace-nowrap ${
+                            active
+                              ? `bg-white dark:bg-[#1e2129] ${m.activeColor} shadow-hard-sm`
+                              : "text-[#756f68] hover:text-[#1c1917] dark:hover:text-white"
+                          }`}
+                        >
+                          <Icon className="w-3 h-3" />
+                          {m.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -981,20 +1113,7 @@ export default function App() {
               {/* 3-Zone Tactical Workspace */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6 items-start">
                 <div className="lg:col-span-4 space-y-5">
-                  {splitMode === "equal" ? (
-                    <>
-                      <EqualSplitForm
-                        billInput={billInput}
-                        setBillInput={setBillInput}
-                        currency={currency}
-                        billInputRef={billInputRef}
-                        playTick={playTick}
-                        playBlipDown={playBlipDown}
-                      />
-                      {taxDiscountPanel}
-                      {tipSelectorPanel}
-                    </>
-                  ) : (
+                  {splitMode === "itemized" ? (
                     <ItemizedSplitForm
                       items={items}
                       setItems={setItems}
@@ -1007,10 +1126,47 @@ export default function App() {
                       onOpenSmartPaste={() => setShowSmartPasteModal(true)}
                       onOpenSampleReceipts={() => setShowSampleModal(true)}
                     />
+                  ) : (
+                    <>
+                      <EqualSplitForm
+                        billInput={billInput}
+                        setBillInput={setBillInput}
+                        currency={currency}
+                        billInputRef={billInputRef}
+                        playTick={playTick}
+                        playBlipDown={playBlipDown}
+                      />
+                      {taxDiscountPanel}
+                      {tipSelectorPanel}
+                    </>
                   )}
                 </div>
 
                 <div className="lg:col-span-4 space-y-5">
+                  {(splitMode === "shares" || splitMode === "percent" || splitMode === "exact") && (
+                    <CustomSplitForm
+                      mode={splitMode}
+                      friends={friends}
+                      customValues={customSplitValues[splitMode] || {}}
+                      onChangeValue={(friendId, val) =>
+                        setCustomSplitValues((prev) => ({
+                          ...prev,
+                          [splitMode]: { ...(prev[splitMode] || {}), [friendId]: val }
+                        }))
+                      }
+                      onBulkSetValues={(nextMap) =>
+                        setCustomSplitValues((prev) => ({
+                          ...prev,
+                          [splitMode]: nextMap
+                        }))
+                      }
+                      activeSplit={activeSplit}
+                      currency={currency}
+                      playTick={playTick}
+                      showToast={showToast}
+                    />
+                  )}
+
                   <GroupManager
                     friends={friends}
                     setFriends={setFriends}
@@ -1049,6 +1205,8 @@ export default function App() {
                     onOpenQuickSettle={() => setShowSettlementModal(true)}
                     onExportCSV={handleExportCSV}
                     onCopyShareableLink={handleShareLink}
+                    feedCount={receiptFeedCount}
+                    onPlayPaperFeed={playPaperFeed}
                     showToast={showToast}
                     playTick={playTick}
                   />

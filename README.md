@@ -19,15 +19,16 @@ Unlike generic AI-generated landing pages or standard card templates with soft p
 ### 1. 🧮 3-Zone Tactical Split Console (Calculator View)
 - **Zone 1: Financial Terminal (Inputs & Rates)**:
   - Big numeric register with mechanical denomination keys (`+50`, `+100`, `+500`, `+1000`).
-  - Tactile operational mode toggle: `= Equal Split` vs `÷ Itemized Check`.
-  - Expandable Discounts & Tax/GST accordion with flat and percentage vouchers.
+  - Tactile 5-way operational mode toggle: `= Equal`, `÷ Items`, `⚖ Shares` (weights `0.5x`–`3x`), `% Percent` (live 100% gauge + Auto-Balance Remainder), and `# Exact` (fixed overrides + Split Remainder Equally).
+  - Expandable Discounts & Tax/GST accordion with flat/percentage vouchers and a **`Tip on: After Discount | Original Bill`** fairness toggle (`tipBasis`).
+  - Per-item **`NO TAX` / `TAX`** exempt toggle in itemized mode so grocery/tax-exempt items never incur tax.
   - Stepped Gratuity Rate gauge with micro-notes (0% to 25% presets + custom tip).
 - **Zone 2: Crew & Distribution Ledger**:
   - Interactive group roster with inline member renaming, paid/due toggles, and avatar color stamps.
   - Granular dish-by-dish order entry with multi-select consumer chips in itemized mode.
   - **Smart Round-Up**: Rounds individual shares up to the nearest whole integer ($17.40 → $18.00); spare cents are automatically awarded to the server's tip bonus.
 - **Zone 3: Perforated Thermal Register Check (Anchor Slip)**:
-  - Physical thermal check slip with authentic dot-matrix register markings (`REG #04`, `TIME`, `TABLE 07`).
+  - Physical thermal check slip with authentic dot-matrix register markings (`REG #04`, `TIME`, `TABLE 07`), subtle desktop 3D hover tilt with paper-sheen highlight (respecting `prefers-reduced-motion` and automatically flattened before PNG export), and thermal paper-feed micro-animation + sound on Save/Export.
   - **Geometric jagged tear-off bottom edge (`receipt-tear-bottom`)** and stylized barcode graphic.
   - Monospace accounting breakdown with dot leaders and member share status.
   - **Action Deck**: 1-click **Copy for WhatsApp** (with celebratory confetti), **Table-Side Share Sheet & QR**, **Download Slip (PNG Image)**, **CSV Sheet Export**, **Print / Save as PDF**, and **UPI Instant QR Code Generator**.
@@ -96,7 +97,8 @@ Quicksplit/
 │   │   ├── Navbar.jsx                  # Industrial masthead with segmented dock and status indicators
 │   │   ├── SessionHeader.jsx           # Event title editor, category dropdown & live audit chips
 │   │   ├── EqualSplitForm.jsx          # Numeric terminal display & mechanical quick-add chips
-│   │   ├── ItemizedSplitForm.jsx       # Dishes/drinks order entry & per-item friend tags
+│   │   ├── CustomSplitForm.jsx         # Weighted Shares, Percentage & Exact Amount Override editors
+│   │   ├── ItemizedSplitForm.jsx       # Dishes/drinks order entry, tax-exempt toggle & friend tags
 │   │   ├── TaxAndDiscount.jsx          # Discounts, vouchers and Sales Tax / GST selector
 │   │   ├── TipSelector.jsx             # Stepped gratuity gauge & custom tip input
 │   │   ├── GroupManager.jsx            # Member stepper, inline rename, paid stamps & round-up switch
@@ -153,7 +155,7 @@ Quicksplit/
 | `3` | Switch to **Analytics** view |
 | `4` | Switch to **Saved Bills** view |
 | `5` | Switch to **05 Tabs** (Multi-bill Trip & Flatmate ledger) view |
-| `M` | Toggle split mode (`Equal` ⇄ `Itemized`) |
+| `M` | Cycle split mode (`Equal` → `Items` → `Shares` → `Percent` → `Exact`) |
 | `T` | Toggle Dark / Light theme |
 | `C` | Instant Copy formatted receipt summary (with confetti) |
 | `S` | Save current calculation to local archive |
@@ -167,7 +169,7 @@ Quicksplit/
 Run the automated test suite and high-throughput benchmark:
 
 ```bash
-# Run automated verification suite (89 tests)
+# Run automated verification suite (101 tests)
 npm test
 
 # Run sub-millisecond calculation benchmark

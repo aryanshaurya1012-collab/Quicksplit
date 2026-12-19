@@ -86,6 +86,26 @@
   animation: tickPop 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+@keyframes receiptFeedIn {
+  0% {
+    opacity: 0.9;
+    transform: translate3d(0, -14px, 0) scale(0.985);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, 3px, 0) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-receipt-feed {
+  animation: receiptFeedIn 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
 /* Tactile Neo-Brutalist Hard Shadows */
 .shadow-hard {
   box-shadow: 3px 3px 0px 0px #1c1917;

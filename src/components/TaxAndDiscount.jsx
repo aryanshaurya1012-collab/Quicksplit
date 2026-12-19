@@ -9,6 +9,8 @@ export default function TaxAndDiscount({
   setDiscountType,
   taxPercent,
   setTaxPercent,
+  tipBasis = "post-discount",
+  setTipBasis,
   currency,
   discountAmount,
   taxAmount,
@@ -117,6 +119,44 @@ export default function TaxAndDiscount({
                 ))}
               </div>
             </div>
+
+            {discountAmount > 0 && setTipBasis && (
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                <span className="font-bold text-[#57534e] dark:text-[#a39cae]">
+                  Tip on:
+                </span>
+                <div className="inline-flex p-0.5 rounded-lg bg-white dark:bg-[#181a20] border border-[#e3ded4] dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTick();
+                      setTipBasis("post-discount");
+                    }}
+                    className={`px-2.5 py-1 rounded-md font-bold cursor-pointer transition-colors ${
+                      tipBasis !== "pre-discount"
+                        ? "bg-[#e05332] text-white"
+                        : "text-[#756f68] hover:text-[#1c1917] dark:hover:text-white"
+                    }`}
+                  >
+                    After Discount
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTick();
+                      setTipBasis("pre-discount");
+                    }}
+                    className={`px-2.5 py-1 rounded-md font-bold cursor-pointer transition-colors ${
+                      tipBasis === "pre-discount"
+                        ? "bg-[#0d9488] text-white"
+                        : "text-[#756f68] hover:text-[#1c1917] dark:hover:text-white"
+                    }`}
+                  >
+                    Original Bill
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Tax Section */}

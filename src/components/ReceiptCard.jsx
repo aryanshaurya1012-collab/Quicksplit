@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState, useEffect } from "react";
 import * as htmlToImage from "html-to-image";
 import {
   Copy,
@@ -30,14 +30,70 @@ export default function ReceiptCard({
   onOpenQR,
   onOpenSettlement,
   onExportCSV,
+  feedCount = 0,
+  onPlayPaperFeed,
   showToast,
   playTick
 }) {
   const receiptCardRef = useRef(null);
   const [isExportingImage, setIsExportingImage] = useState(false);
+  const [isFeeding, setIsFeeding] = useState(false);
+  const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, sheenX: 50, sheenY: 50, active: false });
+  const [tiltAllowed, setTiltAllowed] = useState(false);
 
   const isItemized = splitMode === "itemized";
+  const isCustomMode = splitMode === "shares" || splitMode === "percent" || splitMode === "exact";
+  const showTotalCallout = isItemized || isCustomMode;
   const breakdownList = partyWithShares.length > 0 ? partyWithShares : friends;
+
+  // Enable subtle 3D tilt strictly on non-touch desktop pointers without reduced-motion preference
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return undefined;
+    const hoverQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const update = () => setTiltAllowed(hoverQuery.matches && !motionQuery.matches);
+    update();
+
+    hoverQuery.addEventListener?.("change", update);
+    motionQuery.addEventListener?.("change", update);
+    return () => {
+      hoverQuery.removeEventListener?.("change", update);
+      motionQuery.removeEventListener?.("change", update);
+    };
+  }, []);
+
+  // Trigger thermal feed micro-animation whenever feedCount increments
+  useEffect(() => {
+    if (!feedCount) return undefined;
+    setIsFeeding(true);
+    const timer = setTimeout(() => setIsFeeding(false), 420);
+    return () => clearTimeout(timer);
+  }, [feedCount]);
+
+  const handlePointerMove = (e) => {
+    if (!tiltAllowed || isExportingImage || !receiptCardRef.current) return;
+    const rect = receiptCardRef.current.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const normX = (e.clientX - rect.left) / rect.width - 0.5;
+    const normY = (e.clientY - rect.top) / rect.height - 0.5;
+    const maxDeg = 3.5;
+
+    setTilt({
+      rotateX: -(normY * 2) * maxDeg,
+      rotateY: (normX * 2) * maxDeg,
+      sheenX: ((normX + 0.5) * 100),
+      sheenY: ((normY + 0.5) * 100),
+      active: true
+    });
+  };
+
+  const handlePointerLeave = () => {
+    if (tilt.active) {
+      setTilt({ rotateX: 0, rotateY: 0, sheenX: 50, sheenY: 50, active: false });
+    }
+  };
 
   const voucherSerial = useMemo(() => {
     const seed = Math.round((Number(activeSplit.total) || 0) * 100) + friends.length * 137 + items.length * 41;
@@ -47,11 +103,18 @@ export default function ReceiptCard({
   const handleDownloadImage = async () => {
     if (!receiptCardRef.current) return;
     playTick();
+    onPlayPaperFeed?.();
+    setTilt({ rotateX: 0, rotateY: 0, sheenX: 50, sheenY: 50, active: false });
     setIsExportingImage(true);
     showToast("Rendering receipt card image...");
 
+    const el = receiptCardRef.current;
+    const prevTransform = el.style.transform;
+    el.style.transform = "none";
+
     try {
-      const dataUrl = await htmlToImage.toPng(receiptCardRef.current, {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const dataUrl = await htmlToImage.toPng(el, {
         pixelRatio: 2,
         backgroundColor: document.documentElement.classList.contains("dark") ? "#0f1115" : "#f5f2eb"
       });
@@ -60,23 +123,50 @@ export default function ReceiptCard({
       link.download = `QuickSplit-Receipt-${Date.now()}.png`;
       link.href = dataUrl;
       link.click();
+      setIsFeeding(true);
+      setTimeout(() => setIsFeeding(false), 420);
       showToast("Receipt PNG image downloaded! 🖼️");
     } catch {
       showToast("Could not export image. Try browser screenshot.");
     } finally {
+      el.style.transform = prevTransform;
       setIsExportingImage(false);
     }
   };
 
   const paidCount = friends.filter((f) => f.paid).length;
 
+  const ticketTransform =
+    tiltAllowed && tilt.active && !isExportingImage
+      ? `perspective(900px) rotateX(${tilt.rotateX.toFixed(2)}deg) rotateY(${tilt.rotateY.toFixed(2)}deg)`
+      : undefined;
+
   return (
-    <div className="sticky top-20 space-y-4 receipt-card">
+    <div
+      className="sticky top-20 space-y-4 receipt-card"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+    >
       {/* Capturable Authentic Thermal Receipt Ticket */}
       <div
         ref={receiptCardRef}
-        className="bg-[#fffdf9] dark:bg-[#15171c] rounded-t-xl border-t-2 border-x-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard relative font-mono text-[#1c1917] dark:text-[#f5f2eb] overflow-hidden receipt-tear-bottom pb-8"
+        style={{
+          transform: ticketTransform,
+          transition: tilt.active ? "transform 90ms ease-out" : "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)"
+        }}
+        className={`bg-[#fffdf9] dark:bg-[#15171c] rounded-t-xl border-t-2 border-x-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard relative font-mono text-[#1c1917] dark:text-[#f5f2eb] overflow-hidden receipt-tear-bottom pb-8 ${
+          isFeeding && !isExportingImage ? "animate-receipt-feed" : ""
+        }`}
       >
+        {tiltAllowed && tilt.active && !isExportingImage && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10"
+            style={{
+              background: `radial-gradient(circle at ${tilt.sheenX}% ${tilt.sheenY}%, rgba(255,255,255,0.22), transparent 58%)`
+            }}
+          />
+        )}
         {/* Ticket Header & Register Metadata */}
         <div className="p-5 pb-3 text-center border-b border-dashed border-[#dcd4c5] dark:border-white/10">
           <div className="flex items-center justify-between text-[10px] text-[#756f68] dark:text-[#a39cae] uppercase tracking-wider mb-2">
@@ -100,14 +190,20 @@ export default function ReceiptCard({
           {/* Main Key Figures Callout */}
           <div className="bg-[#f5f2eb] dark:bg-[#0f1115] border border-[#ded8cb] dark:border-white/10 rounded-xl p-4 text-center">
             <span className="text-[10px] font-bold uppercase tracking-widest text-[#756f68] dark:text-[#a39cae] block mb-1">
-              {isItemized ? "Total Check" : "Amount Each Pays"}
+              {showTotalCallout ? "Total Check" : "Amount Each Pays"}
             </span>
             <div className="text-3xl sm:text-4xl font-black font-mono text-[#e05332] dark:text-[#f97316] tracking-tight">
-              {formatCurrency(isItemized ? activeSplit.total : activeSplit.perPerson, currency)}
+              {formatCurrency(showTotalCallout ? activeSplit.total : activeSplit.perPerson, currency)}
             </div>
             <div className="text-[11px] font-medium text-[#756f68] dark:text-[#a39cae] mt-1">
               {isItemized ? (
                 <span>Includes prorated discounts, tax &amp; tip</span>
+              ) : splitMode === "shares" ? (
+                <span>Weighted by shares ({activeSplit.totalWeight || 0}x total)</span>
+              ) : splitMode === "percent" ? (
+                <span>Split by percentage ({activeSplit.percentSum || 0}% assigned)</span>
+              ) : splitMode === "exact" ? (
+                <span>Exact amount overrides + prorated tax/tip</span>
               ) : (
                 <span>
                   Split evenly between {friends.length} {friends.length === 1 ? "person" : "people"}
@@ -167,7 +263,11 @@ export default function ReceiptCard({
 
             <div className="flex justify-between">
               <span className="text-[#756f68] dark:text-[#a39cae]">
-                Tip ({formatTip(activeSplit.tipPercent)})
+                Tip ({formatTip(activeSplit.tipPercent)}
+                {activeSplit.discountAmount > 0 && activeSplit.tipBasis === "pre-discount"
+                  ? " · pre-disc"
+                  : ""}
+                )
               </span>
               <span className="font-bold">+{formatCurrency(activeSplit.tipAmount, currency)}</span>
             </div>

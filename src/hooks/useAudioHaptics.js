@@ -96,6 +96,48 @@ export function useAudioHaptics() {
     playTone(320, 0.06, "triangle", 0.07);
   }, [playTone]);
 
+  // Subtle mechanical thermal paper-feed & tear sound
+  const playPaperFeed = useCallback(() => {
+    if (!soundEnabled) return;
+    try {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const duration = 0.14;
+      const sampleCount = Math.floor(ctx.sampleRate * duration);
+      const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) {
+        const envelope = Math.sin((i / sampleCount) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * envelope * 0.25;
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(1400, ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(2600, ctx.currentTime + duration);
+      filter.Q.setValueAtTime(2.2, ctx.currentTime);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.055, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start();
+      noise.stop(ctx.currentTime + duration);
+
+      // Tiny mechanical tear latch click near end
+      setTimeout(() => playTone(980, 0.018, "square", 0.025), 95);
+    } catch {
+      // Audio errors safely swallowed
+    }
+  }, [soundEnabled, getAudioContext, playTone]);
+
   // Toggle sound on/off
   const toggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
@@ -118,6 +160,7 @@ export function useAudioHaptics() {
     playTipChime,
     playSuccessChime,
     playTick,
-    playBlipDown
+    playBlipDown,
+    playPaperFeed
   };
 }

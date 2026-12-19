@@ -3,7 +3,7 @@
  * Run with: `npm test` or `node scripts/verify-math.js`
  */
 
-import { calculateSplit, calculateItemizedSplit, roundCurrency } from "../src/utils/math.js";
+import { calculateSplit, calculateItemizedSplit, calculateCustomSplit, roundCurrency } from "../src/utils/math.js";
 import { buildPartyWithBalances, calculateSettlements } from "../src/utils/settlement.js";
 import { parseReceiptText, parseReceiptDetails } from "../src/utils/parser.js";
 import {
@@ -553,6 +553,197 @@ console.log("\n[Test Suite 13] Per-Member UPI URI & Payment Nudge:");
   assert(
     !nudgeNoUpi.includes("UPI") && nudgeNoUpi.includes("$24.50"),
     "buildPaymentNudgeText omits UPI phrase gracefully when VPA is blank"
+  );
+}
+
+// Test 14: Flexible Split Modes (Shares, Percent, Exact)
+console.log("\n[Test Suite 14] Flexible Split Modes (Shares, Percent, Exact):");
+{
+  const f3 = [
+    { id: "p1", name: "Member 1", color: "#e05332", paid: true, paidAmount: 0 },
+    { id: "p2", name: "Member 2", color: "#0d9488", paid: false, paidAmount: 0 },
+    { id: "p3", name: "Member 3", color: "#d97706", paid: false, paidAmount: 0 }
+  ];
+
+  // Shares 1x, 2x, 1x on ₹400
+  const sharesWeighted = calculateCustomSplit({
+    bill: 400,
+    tipPercent: 0,
+    friends: f3,
+    mode: "shares",
+    customValues: { p1: 1, p2: 2, p3: 1 },
+    roundUp: false
+  });
+  assert(
+    sharesWeighted.breakdown[0].totalShare === 100 &&
+      sharesWeighted.breakdown[1].totalShare === 200 &&
+      sharesWeighted.breakdown[2].totalShare === 100 &&
+      sharesWeighted.totalWeight === 4,
+    "Shares mode (1x, 2x, 1x on ₹400) allocates ₹100 / ₹200 / ₹100 cleanly"
+  );
+
+  // Shares 1x, 1x, 1x on ₹100 -> exact cent reconciliation
+  const shares100 = calculateCustomSplit({
+    bill: 100,
+    tipPercent: 0,
+    friends: f3,
+    mode: "shares",
+    customValues: { p1: 1, p2: 1, p3: 1 },
+    roundUp: false
+  });
+  const shares100Sum = roundCurrency(shares100.breakdown.reduce((s, x) => s + x.totalShare, 0));
+  assert(
+    shares100Sum === 100 && shares100.breakdown[0].totalShare === 33.34,
+    "Shares mode (1x, 1x, 1x on ₹100) reconciles to exact 100.00"
+  );
+
+  // Percent 50%, 30%, 20% with 5% tax & 10% tip on ₹1000
+  const pctSplit = calculateCustomSplit({
+    bill: 1000,
+    tipPercent: 10,
+    taxPercent: 5,
+    friends: f3,
+    mode: "percent",
+    customValues: { p1: 50, p2: 30, p3: 20 },
+    roundUp: false
+  });
+  assert(
+    pctSplit.isValid === true &&
+      pctSplit.percentSum === 100 &&
+      pctSplit.total === 1150 &&
+      pctSplit.breakdown[0].totalShare === 575 &&
+      pctSplit.breakdown[1].totalShare === 345 &&
+      pctSplit.breakdown[2].totalShare === 230,
+    "Percent mode (50/30/20 on ₹1000 + 5% tax + 10% tip) allocates ₹575 / ₹345 / ₹230 exactly"
+  );
+
+  // Percent invalid when sum !== 100
+  const badPct = calculateCustomSplit({
+    bill: 500,
+    friends: f3,
+    mode: "percent",
+    customValues: { p1: 50, p2: 20, p3: 20 }
+  });
+  assert(badPct.isValid === false && badPct.percentSum === 90, "Percent mode flags sum=90% as invalid");
+
+  // Exact mode: ₹450 + ₹300 assigned out of ₹1000 discounted subtotal -> remainingAmount === 250
+  const exactUnbalanced = calculateCustomSplit({
+    bill: 1000,
+    friends: f3,
+    mode: "exact",
+    customValues: { p1: 450, p2: 300, p3: 0 }
+  });
+  assert(
+    exactUnbalanced.assignedSum === 750 &&
+      exactUnbalanced.remainingAmount === 250 &&
+      exactUnbalanced.isBalanced === false,
+    "Exact mode computes exact remainingAmount (₹250) and isBalanced === false"
+  );
+
+  // Exact mode balanced with tax & tip
+  const exactBalanced = calculateCustomSplit({
+    bill: 1000,
+    tipPercent: 10,
+    taxPercent: 5,
+    friends: f3,
+    mode: "exact",
+    customValues: { p1: 450, p2: 300, p3: 250 }
+  });
+  const exactSum = roundCurrency(exactBalanced.breakdown.reduce((s, b) => s + b.totalShare, 0));
+  assert(
+    exactBalanced.isBalanced === true && exactBalanced.remainingAmount === 0 && exactSum === 1150,
+    "Exact mode balanced overrides reconcile exact cent total (₹1150)"
+  );
+
+  // Share-link v2 round-trip for custom split mode, customValues, tipBasis, and taxExempt
+  const customEncoded = encodeSessionState({
+    title: "Shares Test",
+    currency: "INR",
+    splitMode: "shares",
+    billInput: "400",
+    tipPercent: 15,
+    tipBasis: "pre-discount",
+    customSplitValues: { p1: 1, p2: 2, p3: 1 },
+    friends: f3,
+    items: [{ id: "i1", name: "Bottled Water", price: "50", sharedBy: ["p1"], taxExempt: true }]
+  });
+  const customDecoded = decodeSessionState(customEncoded);
+  assert(
+    customDecoded.splitMode === "shares" &&
+      customDecoded.tipBasis === "pre-discount" &&
+      customDecoded.customSplitValues?.p2 === 2 &&
+      customDecoded.items[0].taxExempt === true,
+    "Share link preserves custom splitMode, customValues, tipBasis, and item taxExempt flag"
+  );
+}
+
+// Test 15: Real-World Tax & Tip Fairness Rules
+console.log("\n[Test Suite 15] Tax & Tip Fairness (Pre-Discount Tip & Tax-Exempt Items):");
+{
+  const f2 = [
+    { id: "p1", name: "Member 1" },
+    { id: "p2", name: "Member 2" }
+  ];
+
+  // Equal split: ₹1000 bill, 20% discount (₹200 -> ₹800), 10% tip
+  const postDisc = calculateSplit(1000, 10, 2, false, 0, 20, "percent", {
+    tipBasis: "post-discount"
+  });
+  const preDisc = calculateSplit(1000, 10, 2, false, 0, 20, "percent", {
+    tipBasis: "pre-discount"
+  });
+  assert(postDisc.tipAmount === 80 && postDisc.total === 880, "post-discount tip on ₹1000 - 20% is ₹80 (total ₹880)");
+  assert(preDisc.tipAmount === 100 && preDisc.total === 900, "pre-discount tip on ₹1000 - 20% is ₹100 (total ₹900)");
+
+  // Itemized split: Member 1 has ₹100 tax-exempt item, Member 2 has ₹100 taxable item, 10% tax, 0% tip/discount
+  const exemptSplit = calculateItemizedSplit(
+    [
+      { id: "e1", name: "Grocery Milk", price: "100", sharedBy: ["p1"], taxExempt: true },
+      { id: "e2", name: "Hot Meal", price: "100", sharedBy: ["p2"], taxExempt: false }
+    ],
+    0,
+    f2,
+    false,
+    10,
+    0,
+    "percent",
+    { tipBasis: "post-discount" }
+  );
+  assert(
+    exemptSplit.taxableBase === 100 &&
+      exemptSplit.taxExemptSubtotal === 100 &&
+      exemptSplit.taxAmount === 10,
+    "Itemized taxExempt applies 10% tax strictly to ₹100 taxable base (₹10 tax total)"
+  );
+  assert(
+    exemptSplit.breakdown[0].taxShare === 0 &&
+      exemptSplit.breakdown[0].totalShare === 100 &&
+      exemptSplit.breakdown[1].taxShare === 10 &&
+      exemptSplit.breakdown[1].totalShare === 110,
+    "Member 1 with only tax-exempt item pays ₹0 tax (₹100); Member 2 pays ₹10 tax (₹110)"
+  );
+
+  // Itemized pre-discount tip + discount + taxExempt cent reconciliation
+  const mixedFairness = calculateItemizedSplit(
+    [
+      { id: "m1", name: "Zero-Tax Voucher Item", price: "100", sharedBy: ["p1"], taxExempt: true },
+      { id: "m2", name: "Taxable Dish", price: "200", sharedBy: ["p2"], taxExempt: false }
+    ],
+    10,
+    f2,
+    false,
+    10,
+    10,
+    "percent",
+    { tipBasis: "pre-discount" }
+  );
+  const mixedSum = roundCurrency(mixedFairness.breakdown.reduce((s, b) => s + b.totalShare, 0));
+  assert(
+    mixedFairness.tipAmount === 30 &&
+      mixedFairness.taxAmount === 18 &&
+      mixedFairness.breakdown[0].taxShare === 0 &&
+      mixedSum === mixedFairness.rawTotal,
+    `Mixed pre-discount tip (₹30) + tax-exempt tax (₹18) reconciles to exact cent (${mixedSum} === ${mixedFairness.rawTotal})`
   );
 }
 

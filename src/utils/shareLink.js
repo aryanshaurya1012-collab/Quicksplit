@@ -30,13 +30,16 @@ function base64UrlToBytes(base64Url) {
   return bytes;
 }
 
+const VALID_SPLIT_MODES = new Set(["equal", "itemized", "shares", "percent", "exact"]);
+
 function buildCompactPayload(state) {
-  return {
+  const resolvedMode = VALID_SPLIT_MODES.has(state.splitMode) ? state.splitMode : "equal";
+  const payload = {
     v: 2,
     t: state.title || "Bill Split",
     cat: state.category || "Dining",
     cur: CURRENCIES[state.currency] ? state.currency : DEFAULT_CURRENCY,
-    m: state.splitMode === "itemized" ? "itemized" : "equal",
+    m: resolvedMode,
     b: state.billInput !== undefined && state.billInput !== null ? String(state.billInput) : "",
     tip: Number.isFinite(Number(state.tipPercent)) ? Number(state.tipPercent) : 15,
     ru: Boolean(state.roundUp),
@@ -56,9 +59,19 @@ function buildCompactPayload(state) {
       id: i.id,
       n: i.name,
       pr: i.price,
-      s: i.sharedBy || []
+      s: i.sharedBy || [],
+      ...(i.taxExempt ? { te: 1 } : {})
     }))
   };
+
+  if (state.tipBasis === "pre-discount") {
+    payload.tb = "pre-discount";
+  }
+  if (state.customSplitValues && typeof state.customSplitValues === "object" && Object.keys(state.customSplitValues).length > 0) {
+    payload.cv = state.customSplitValues;
+  }
+
+  return payload;
 }
 
 function normalizeDecodedPayload(payload) {
@@ -100,9 +113,14 @@ function normalizeDecodedPayload(payload) {
     title: payload.t || "Bill Split",
     category: payload.cat || "Dining",
     currency: CURRENCIES[payload.cur] ? payload.cur : DEFAULT_CURRENCY,
-    splitMode: payload.m === "itemized" ? "itemized" : "equal",
+    splitMode: VALID_SPLIT_MODES.has(payload.m) ? payload.m : "equal",
     billInput: payload.b !== undefined && payload.b !== null ? String(payload.b) : "",
     tipPercent: parsedTip,
+    tipBasis: payload.tb === "pre-discount" ? "pre-discount" : "post-discount",
+    customSplitValues:
+      payload.cv && typeof payload.cv === "object" && !Array.isArray(payload.cv)
+        ? payload.cv
+        : undefined,
     roundUp: Boolean(payload.ru),
     discountVal: Number(payload.dVal) || 0,
     discountType: payload.dType === "amount" || payload.dType === "flat" ? payload.dType : "percent",
@@ -115,7 +133,8 @@ function normalizeDecodedPayload(payload) {
           id: i.id || `item_${idx + 1}`,
           name: i.n || `Item ${idx + 1}`,
           price: String(i.pr !== undefined && i.pr !== null ? i.pr : "0"),
-          sharedBy: Array.isArray(i.s) ? i.s : []
+          sharedBy: Array.isArray(i.s) ? i.s : [],
+          taxExempt: Boolean(i.te)
         }))
       : undefined
   };
