@@ -1,61 +1,68 @@
-import { formatCurrency } from "./currency.js";
+/**
+ * Escapes an individual CSV cell safely following RFC 4180 and preventing formula injection.
+ */
+function escapeCsvCell(value) {
+  const str = String(value ?? "");
+  const safeStr = /^[=+\-@\t\r]/.test(str) && typeof value === "string" ? `'${str}` : str;
+  return `"${safeStr.replace(/"/g, '""')}"`;
+}
 
 /**
- * Generates and downloads a CSV spreadsheet of the split.
+ * Generates and downloads a CSV spreadsheet of the split purely client-side via Blob.
  */
 export function exportToCSV(splitData, currencyCode = "INR", friends = [], items = []) {
   const rows = [];
 
-  // Header
-  rows.push(["QuickSplit - Dining Check & Expense Summary"]);
+  rows.push(["QuickSplit Pro - Expense & Check Summary"]);
   rows.push(["Generated on", new Date().toLocaleString()]);
   rows.push(["Currency", currencyCode]);
   rows.push([]);
 
-  // Itemized breakdown if items exist
-  if (items && items.length > 0) {
+  if (Array.isArray(items) && items.length > 0) {
     rows.push(["--- ITEM BREAKDOWN ---"]);
     rows.push(["Item Name", "Price", "Shared By", "Cost Per Consumer"]);
     items.forEach((item) => {
       const consumers = (item.sharedBy || [])
         .map((id) => friends.find((f) => f.id === id)?.name || id)
         .join("; ");
-      const perConsumer = (item.sharedBy && item.sharedBy.length > 0)
-        ? (Number(item.price) / item.sharedBy.length).toFixed(2)
-        : item.price;
-      rows.push([`"${item.name}"`, item.price, `"${consumers}"`, perConsumer]);
+      const count = item.sharedBy && item.sharedBy.length > 0 ? item.sharedBy.length : 1;
+      const perConsumer = (Number(item.price || 0) / count).toFixed(2);
+      rows.push([item.name, item.price, consumers, perConsumer]);
     });
     rows.push([]);
   }
 
-  // Check Totals
   rows.push(["--- TOTALS ---"]);
   rows.push(["Subtotal", splitData.bill]);
   if (splitData.discountAmount > 0) {
-    rows.push(["Discount", `-${splitData.discountAmount}`]);
+    rows.push(["Discount", -Math.abs(splitData.discountAmount)]);
   }
   if (splitData.taxAmount > 0) {
-    rows.push(["Tax", `+${splitData.taxAmount}`]);
+    rows.push(["Tax", splitData.taxAmount]);
   }
-  rows.push(["Tip", `+${splitData.tipAmount}`]);
+  rows.push(["Tip", splitData.tipAmount]);
   rows.push(["Total Check", splitData.total]);
   rows.push([]);
 
-  // Friend Shares
   rows.push(["--- INDIVIDUAL SHARES ---"]);
-  rows.push(["Person Name", "Amount Due", "Paid Status"]);
-  friends.forEach((f) => {
-    const amount = typeof f.totalShare === "number" ? f.totalShare : splitData.perPerson;
-    rows.push([`"${f.name}"`, amount, f.paid ? "Paid" : "Pending"]);
+  rows.push(["Participant", "Amount Due", "Upfront Paid", "Paid Status"]);
+  friends.forEach((f, idx) => {
+    const fallbackShare = Array.isArray(splitData.shares) && typeof splitData.shares[idx] === "number"
+      ? splitData.shares[idx]
+      : splitData.perPerson;
+    const amount = typeof f.totalShare === "number" ? f.totalShare : fallbackShare;
+    rows.push([f.name, amount, Number(f.paidAmount) || 0, f.paid ? "Paid" : "Pending"]);
   });
 
-  // Convert array to CSV string
-  const csvContent = "data:text/csv;charset=utf-8," + rows.map((e) => e.join(",")).join("\n");
-  const encodedUri = encodeURI(csvContent);
+  const csvContent = rows.map((row) => row.map(escapeCsvCell).join(",")).join("\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const blobUrl = URL.createObjectURL(blob);
+
   const link = document.createElement("a");
-  link.setAttribute("href", encodedUri);
+  link.setAttribute("href", blobUrl);
   link.setAttribute("download", `QuickSplit-Summary-${Date.now()}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  URL.revokeObjectURL(blobUrl);
 }

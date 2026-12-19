@@ -1,6 +1,5 @@
 import React, { useMemo } from "react";
 import {
-  PieChart,
   BarChart3,
   DollarSign,
   Users,
@@ -14,7 +13,7 @@ import { formatCurrency } from "../utils/currency.js";
 
 export default function AnalyticsView({
   friends,
-  items,
+  partyWithShares = [],
   itemizedSplit,
   activeSplit,
   splitMode,
@@ -26,35 +25,28 @@ export default function AnalyticsView({
   const isItemized = splitMode === "itemized";
   const totalCheck = isItemized ? itemizedSplit.total : activeSplit.total;
   const subtotal = isItemized ? itemizedSplit.subtotal : activeSplit.bill;
-  const discountAmount = isItemized ? itemizedSplit.discountAmount : activeSplit.discountAmount;
   const taxAmount = isItemized ? itemizedSplit.taxAmount : activeSplit.taxAmount;
   const tipAmount = isItemized ? itemizedSplit.tipAmount : activeSplit.tipAmount;
 
-  // Breakdown per friend
   const breakdown = useMemo(() => {
     if (isItemized && itemizedSplit.breakdown) {
       return itemizedSplit.breakdown;
     }
-    const perHead = activeSplit.perPerson || 0;
-    return friends.map((f) => ({
+
+    const baseList = partyWithShares.length > 0 ? partyWithShares : friends;
+    return baseList.map((f, idx) => ({
       id: f.id,
       name: f.name,
       color: f.color,
-      rawShare: activeSplit.bill / (friends.length || 1),
-      discountedShare: activeSplit.discountedSubtotal / (friends.length || 1),
-      totalShare: perHead,
-      tipShare: (activeSplit.tipAmount || 0) / (friends.length || 1)
+      discountedShare: activeSplit.discountedShares?.[idx] ?? activeSplit.discountedSubtotal / (friends.length || 1),
+      tipShare: activeSplit.tipShares?.[idx] ?? (activeSplit.tipAmount || 0) / (friends.length || 1),
+      totalShare: f.totalShare ?? activeSplit.shares?.[idx] ?? activeSplit.perPerson ?? 0
     }));
-  }, [isItemized, itemizedSplit, activeSplit, friends]);
+  }, [isItemized, itemizedSplit, activeSplit, partyWithShares, friends]);
 
-  // Find highest spender
   const highestSpender = useMemo(() => {
     if (!breakdown || breakdown.length === 0) return null;
-    let max = breakdown[0];
-    breakdown.forEach((b) => {
-      if (b.totalShare > max.totalShare) max = b;
-    });
-    return max;
+    return breakdown.reduce((max, curr) => (curr.totalShare > max.totalShare ? curr : max), breakdown[0]);
   }, [breakdown]);
 
   const avgShare = friends.length > 0 ? totalCheck / friends.length : 0;
@@ -100,7 +92,6 @@ export default function AnalyticsView({
 
       {/* KPI 4-Card Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Check */}
         <div className="bg-[#ffffff] dark:bg-[#15171c] rounded-xl border-2 border-[#1c1917] dark:border-[#2e323b] p-4 shadow-hard">
           <div className="flex items-center justify-between text-[#756f68] mb-2 font-mono">
             <span className="text-[10px] font-bold uppercase tracking-wider">Total Check</span>
@@ -114,7 +105,6 @@ export default function AnalyticsView({
           </span>
         </div>
 
-        {/* Average per Head */}
         <div className="bg-[#ffffff] dark:bg-[#15171c] rounded-xl border-2 border-[#1c1917] dark:border-[#2e323b] p-4 shadow-hard">
           <div className="flex items-center justify-between text-[#756f68] mb-2 font-mono">
             <span className="text-[10px] font-bold uppercase tracking-wider">Average / Head</span>
@@ -128,7 +118,6 @@ export default function AnalyticsView({
           </span>
         </div>
 
-        {/* Highest Individual */}
         <div className="bg-[#ffffff] dark:bg-[#15171c] rounded-xl border-2 border-[#1c1917] dark:border-[#2e323b] p-4 shadow-hard">
           <div className="flex items-center justify-between text-[#756f68] mb-2 font-mono">
             <span className="text-[10px] font-bold uppercase tracking-wider">Peak Consumer</span>
@@ -142,13 +131,12 @@ export default function AnalyticsView({
           </span>
         </div>
 
-        {/* Tax & Tip Ratio */}
         <div className="bg-[#ffffff] dark:bg-[#15171c] rounded-xl border-2 border-[#1c1917] dark:border-[#2e323b] p-4 shadow-hard">
           <div className="flex items-center justify-between text-[#756f68] mb-2 font-mono">
             <span className="text-[10px] font-bold uppercase tracking-wider">Tax &amp; Tip Ratio</span>
             <Percent className="w-4 h-4 text-[#2563eb]" />
           </div>
-          <div className="text-xl sm:text-2xl font-black font-mono text-[#2563eb] dark:text-[#3b82f6]">
+          <div className="text-xl sm:text-2xl font-black font-mono text-[#2563eb] dark:text-[#60a5fa]">
             {Math.round(taxTipRatio * 10) / 10}%
           </div>
           <span className="text-[10px] font-mono text-[#756f68] mt-1 block">
@@ -167,11 +155,10 @@ export default function AnalyticsView({
           <span className="text-xs font-mono text-[#756f68]">100% of Check</span>
         </div>
 
-        {/* Segmented bar */}
-        <div className="h-4 w-full rounded-full bg-[#f5f2eb] dark:bg-white/5 overflow-hidden flex shadow-inner">
+        <div className="h-4 w-full rounded-full bg-[#f5f2eb] dark:bg-[#0f1115] border border-[#ded8cb] dark:border-[#2e323b] overflow-hidden flex shadow-inner">
           {breakdown.map((b) => {
             const pct = totalCheck > 0 ? (b.totalShare / totalCheck) * 100 : 0;
-            const friendColor = (friends.find((f) => f.id === b.id)?.color) || "#e05332";
+            const friendColor = friends.find((f) => f.id === b.id)?.color || "#e05332";
             return (
               <div
                 key={b.id}
@@ -183,15 +170,14 @@ export default function AnalyticsView({
           })}
         </div>
 
-        {/* Member tags with percentages */}
         <div className="flex flex-wrap gap-2 pt-1 font-mono">
           {breakdown.map((b) => {
             const pct = totalCheck > 0 ? (b.totalShare / totalCheck) * 100 : 0;
-            const friendColor = (friends.find((f) => f.id === b.id)?.color) || "#e05332";
+            const friendColor = friends.find((f) => f.id === b.id)?.color || "#e05332";
             return (
               <div
                 key={b.id}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#f5f2eb] dark:bg-white/5 border border-[#e3ded4] dark:border-white/10 text-xs font-bold"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#f5f2eb] dark:bg-white/5 border border-[#ded8cb] dark:border-white/10 text-xs font-bold"
               >
                 <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: friendColor }} />
                 <span>{b.name}</span>
@@ -205,8 +191,8 @@ export default function AnalyticsView({
       </div>
 
       {/* Complete Audit Table */}
-      <div className="bg-[#ffffff] dark:bg-[#181a20] rounded-2xl border border-[#e3ded4] dark:border-white/10 overflow-hidden shadow-sm">
-        <div className="p-4 border-b border-[#e3ded4] dark:border-white/10 flex items-center justify-between">
+      <div className="bg-[#ffffff] dark:bg-[#15171c] rounded-xl border-2 border-[#1c1917] dark:border-[#2e323b] overflow-hidden shadow-hard">
+        <div className="p-4 border-b border-[#ded8cb] dark:border-white/10 flex items-center justify-between">
           <h3 className="font-extrabold text-sm font-heading flex items-center gap-2">
             <Receipt className="w-4 h-4 text-[#0d9488]" />
             Itemized Audit Ledger Table
@@ -216,7 +202,7 @@ export default function AnalyticsView({
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs font-mono">
-            <thead className="bg-[#f5f2eb] dark:bg-white/5 text-[#756f68] font-bold uppercase tracking-wider text-[10px] border-b border-[#e3ded4] dark:border-white/10">
+            <thead className="bg-[#f5f2eb] dark:bg-white/5 text-[#756f68] font-bold uppercase tracking-wider text-[10px] border-b border-[#ded8cb] dark:border-white/10">
               <tr>
                 <th className="py-3 px-4">Participant</th>
                 <th className="py-3 px-4">Base Share</th>
@@ -225,18 +211,19 @@ export default function AnalyticsView({
                 <th className="py-3 px-4">% of Check</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#e3ded4] dark:divide-white/5">
+            <tbody className="divide-y divide-[#ded8cb] dark:divide-white/5">
               {breakdown.map((b) => {
                 const pct = totalCheck > 0 ? (b.totalShare / totalCheck) * 100 : 0;
-                const friendColor = (friends.find((f) => f.id === b.id)?.color) || "#e05332";
+                const friendColor = friends.find((f) => f.id === b.id)?.color || "#e05332";
+                const baseShare = b.discountedShare ?? b.baseAmount ?? b.rawShare ?? 0;
                 return (
                   <tr key={b.id} className="hover:bg-[#f5f2eb]/50 dark:hover:bg-white/[0.02] transition-colors">
                     <td className="py-3 px-4 font-bold flex items-center gap-2">
                       <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: friendColor }} />
-                      <span className="text-[#1f1d1a] dark:text-[#f5f2eb]">{b.name}</span>
+                      <span className="text-[#1c1917] dark:text-[#f5f2eb]">{b.name}</span>
                     </td>
                     <td className="py-3 px-4 text-[#756f68]">
-                      {formatCurrency(b.rawShare || b.discountedShare || 0, currency)}
+                      {formatCurrency(baseShare, currency)}
                     </td>
                     <td className="py-3 px-4 text-[#756f68]">
                       +{formatCurrency(b.tipShare || 0, currency)}

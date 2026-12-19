@@ -137,7 +137,7 @@ export default function SessionHeader({
             <div className="h-6 w-px bg-[#e3ded4] dark:bg-white/10" />
             <div>
               <span className="text-[10px] uppercase font-mono font-bold text-[#756f68] block tracking-wider">Group</span>
-              <span className="font-bold text-xs text-[#1f1d1a] dark:text-slate-200 flex items-center gap-1 font-mono">
+              <span className="font-bold text-xs text-[#1c1917] dark:text-[#f5f2eb] flex items-center gap-1 font-mono">
                 <Users className="w-3 h-3 text-[#756f68]" />
                 {peopleCount} {peopleCount === 1 ? "Person" : "People"}
               </span>

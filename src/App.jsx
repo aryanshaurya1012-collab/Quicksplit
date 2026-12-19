@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import confetti from "canvas-confetti";
-import { Sparkles, Users, Receipt, Share2 } from "lucide-react";
+import { Sparkles, Users, Receipt } from "lucide-react";
 
-// Constants & Utilities
 import {
   CURRENCIES,
   DEFAULT_CURRENCY,
@@ -14,17 +13,22 @@ import {
   calculateSplit,
   calculateItemizedSplit,
   buildReceiptSummary,
+  buildPartyWithBalances,
   calculateSettlements,
   exportToCSV,
   getShareableUrl,
-  decodeSessionState
+  decodeSessionState,
+  readStorage,
+  writeStorage,
+  readJsonStorage,
+  writeJsonStorage,
+  createHistoryEntry
 } from "./utils";
 
-// Custom Hooks
 import { useTheme } from "./hooks/useTheme";
 import { useAudioHaptics } from "./hooks/useAudioHaptics";
+import { useSplitKeyboardShortcuts } from "./hooks/useSplitKeyboardShortcuts";
 
-// Modular Components
 import Navbar from "./components/Navbar";
 import SessionHeader from "./components/SessionHeader";
 import EqualSplitForm from "./components/EqualSplitForm";
@@ -39,15 +43,19 @@ import HistoryView from "./components/HistoryView";
 import Footer from "./components/Footer";
 import BackToTop from "./components/BackToTop";
 
-// Modals
 import UpiModal from "./components/UpiModal";
 import SettlementModal from "./components/SettlementModal";
 import SmartPasteModal from "./components/SmartPasteModal";
 import SampleReceiptsModal from "./components/SampleReceiptsModal";
 import HelpModal from "./components/HelpModal";
 
+const DEFAULT_ITEMS = [
+  { id: "item_1", name: "Starters & Appetizers", price: "600", sharedBy: ["p1", "p2", "p3", "p4"] },
+  { id: "item_2", name: "Main Course Platters", price: "1200", sharedBy: ["p1", "p2", "p3", "p4"] },
+  { id: "item_3", name: "Cocktails & Drinks", price: "600", sharedBy: ["p1", "p2"] }
+];
+
 export default function App() {
-  // Theme & Audio Custom Hooks
   const { theme, toggleTheme } = useTheme();
   const {
     soundEnabled,
@@ -58,206 +66,185 @@ export default function App() {
     playBlipDown
   } = useAudioHaptics();
 
-  // Active View Tab: "calc" | "settle" | "analytics" | "history"
   const [currentTab, setCurrentTab] = useState("calc");
-
-  // Session Meta
   const [sessionTitle, setSessionTitle] = useState("Friday Dinner");
   const [sessionCategory, setSessionCategory] = useState("Dining");
-
-  // App Core State
   const [splitMode, setSplitMode] = useState("equal");
+
   const [currency, setCurrency] = useState(() => {
-    try {
-      const stored = localStorage.getItem("quicksplit-currency");
-      return CURRENCIES[stored] ? stored : DEFAULT_CURRENCY;
-    } catch {
-      return DEFAULT_CURRENCY;
-    }
+    const stored = readStorage("quicksplit-currency", DEFAULT_CURRENCY);
+    return CURRENCIES[stored] ? stored : DEFAULT_CURRENCY;
   });
 
-  // Equal Mode State
+  // Calculation Inputs
   const [billInput, setBillInput] = useState("2400");
   const [tipPercent, setTipPercent] = useState(15);
   const [isCustomTip, setIsCustomTip] = useState(false);
   const [customTipInput, setCustomTipInput] = useState("");
   const [roundUp, setRoundUp] = useState(false);
-
-  // Discounts & Taxes State
   const [discountVal, setDiscountVal] = useState(0);
-  const [discountType, setDiscountType] = useState("percent"); // "percent" or "flat"
+  const [discountType, setDiscountType] = useState("percent");
   const [taxPercent, setTaxPercent] = useState(0);
 
-  // Group State
+  // Single Source of Truth for Participants & Payer State
   const [friends, setFriends] = useState(DEFAULT_FRIENDS);
+  const [payerMode, setPayerMode] = useState("single");
+  const [singlePayerId, setSinglePayerId] = useState(DEFAULT_FRIENDS[0].id);
+  const [items, setItems] = useState(DEFAULT_ITEMS);
 
-  // Itemized Mode State
-  const [items, setItems] = useState([
-    { id: "item_1", name: "Starters & Appetizers", price: "600", sharedBy: ["p1", "p2", "p3", "p4"] },
-    { id: "item_2", name: "Main Course Platters", price: "1200", sharedBy: ["p1", "p2", "p3", "p4"] },
-    { id: "item_3", name: "Cocktails & Drinks", price: "600", sharedBy: ["p1", "p2"] }
-  ]);
-
-  // Modal, Toast & History State
+  // Dialog & Feedback State
   const [toastMessage, setToastMessage] = useState("");
   const [showQRModal, setShowQRModal] = useState(false);
   const [showSettlementModal, setShowSettlementModal] = useState(false);
   const [showSmartPasteModal, setShowSmartPasteModal] = useState(false);
   const [showSampleModal, setShowSampleModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
-
-  const [history, setHistory] = useState(() => {
-    try {
-      const raw = localStorage.getItem("quicksplit-history");
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [history, setHistory] = useState(() => readJsonStorage("quicksplit-history", []) || []);
 
   const billInputRef = useRef(null);
+  const toastTimerRef = useRef(null);
 
-  // Toast feedback helper
   const showToast = useCallback((msg) => {
     setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage("");
-    }, 2800);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMessage(""), 2800);
   }, []);
 
-  // Deep-Link Synchronization on Initial Mount
+  // Restore Shared Check Deep-Link on Initial Mount
   useEffect(() => {
-    try {
-      let code = "";
-      if (window.location.hash.startsWith("#share=")) {
-        code = window.location.hash.replace("#share=", "");
-      } else {
-        const params = new URLSearchParams(window.location.search);
-        code = params.get("share") || "";
-      }
-
-      if (code) {
-        const restored = decodeSessionState(code);
-        if (restored) {
-          if (restored.title) setSessionTitle(restored.title);
-          if (restored.category) setSessionCategory(restored.category);
-          if (restored.currency) setCurrency(restored.currency);
-          if (restored.splitMode) setSplitMode(restored.splitMode);
-          if (restored.billInput !== undefined) setBillInput(restored.billInput);
-          if (restored.tipPercent !== undefined) {
-            setTipPercent(restored.tipPercent);
-            setIsCustomTip(!TIP_PRESETS.includes(restored.tipPercent));
-          }
-          if (restored.roundUp !== undefined) setRoundUp(restored.roundUp);
-          if (restored.discountVal !== undefined) setDiscountVal(restored.discountVal);
-          if (restored.discountType !== undefined) setDiscountType(restored.discountType);
-          if (restored.taxPercent !== undefined) setTaxPercent(restored.taxPercent);
-          if (Array.isArray(restored.friends) && restored.friends.length > 0) setFriends(restored.friends);
-          if (Array.isArray(restored.items) && restored.items.length > 0) setItems(restored.items);
-
-          showToast(`Loaded shared check: "${restored.title}" ✨`);
-        }
-      }
-    } catch (e) {
-      console.warn("Could not parse deep link", e);
+    let code = "";
+    if (window.location.hash.startsWith("#share=")) {
+      code = window.location.hash.slice("#share=".length);
+    } else {
+      const params = new URLSearchParams(window.location.search);
+      code = params.get("share") || "";
     }
+    if (!code) return;
+
+    const restored = decodeSessionState(code);
+    if (!restored) return;
+
+    if (restored.title) setSessionTitle(restored.title);
+    if (restored.category) setSessionCategory(restored.category);
+    if (restored.currency) setCurrency(restored.currency);
+    if (restored.splitMode) setSplitMode(restored.splitMode);
+    if (restored.billInput !== undefined) setBillInput(restored.billInput);
+
+    const isPreset = TIP_PRESETS.includes(restored.tipPercent);
+    setTipPercent(isPreset ? restored.tipPercent : 15);
+    setIsCustomTip(!isPreset);
+    setCustomTipInput(isPreset ? "" : String(restored.tipPercent));
+
+    setRoundUp(Boolean(restored.roundUp));
+    setDiscountVal(restored.discountVal ?? 0);
+    setDiscountType(restored.discountType || "percent");
+    setTaxPercent(restored.taxPercent ?? 0);
+
+    if (Array.isArray(restored.friends) && restored.friends.length > 0) {
+      setFriends(restored.friends);
+    }
+    if (restored.payerMode) setPayerMode(restored.payerMode);
+    if (restored.singlePayerId) setSinglePayerId(restored.singlePayerId);
+    if (Array.isArray(restored.items) && restored.items.length > 0) {
+      setItems(restored.items);
+    }
+
+    showToast(`Loaded shared check: "${restored.title}" ✨`);
   }, [showToast]);
 
-  // Persist currency
   useEffect(() => {
-    try {
-      localStorage.setItem("quicksplit-currency", currency);
-    } catch {}
+    writeStorage("quicksplit-currency", currency);
   }, [currency]);
 
-  // Persist history
   useEffect(() => {
-    try {
-      localStorage.setItem("quicksplit-history", JSON.stringify(history));
-    } catch {}
+    writeJsonStorage("quicksplit-history", history);
   }, [history]);
 
-  // Numerical bill parse
+  // Keep singlePayerId valid whenever roster changes
+  const effectiveSinglePayerId = useMemo(
+    () => (friends.some((f) => f.id === singlePayerId) ? singlePayerId : friends[0]?.id || ""),
+    [friends, singlePayerId]
+  );
+
   const numericBill = useMemo(() => {
     const parsed = parseFloat(billInput);
-    return isNaN(parsed) || parsed < 0 ? 0 : parsed;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
   }, [billInput]);
 
-  // Active tip rate
   const activeTipRate = useMemo(() => {
-    if (isCustomTip) {
-      const parsed = parseFloat(customTipInput);
-      return isNaN(parsed) || parsed < 0 ? 0 : parsed;
-    }
-    return tipPercent;
+    if (!isCustomTip) return tipPercent;
+    const parsed = parseFloat(customTipInput);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
   }, [isCustomTip, customTipInput, tipPercent]);
 
-  // Mathematical Split Calculations with Discounts & Taxes
-  const equalSplit = useMemo(() => {
-    return calculateSplit(
-      numericBill,
-      activeTipRate,
-      friends.length,
-      roundUp,
-      taxPercent,
-      discountVal,
-      discountType
-    );
-  }, [numericBill, activeTipRate, friends.length, roundUp, taxPercent, discountVal, discountType]);
+  const equalSplit = useMemo(
+    () => calculateSplit(numericBill, activeTipRate, friends.length, roundUp, taxPercent, discountVal, discountType),
+    [numericBill, activeTipRate, friends.length, roundUp, taxPercent, discountVal, discountType]
+  );
 
-  const itemizedSplit = useMemo(() => {
-    return calculateItemizedSplit(
-      items,
-      activeTipRate,
-      friends,
-      roundUp,
-      taxPercent,
-      discountVal,
-      discountType
-    );
-  }, [items, activeTipRate, friends, roundUp, taxPercent, discountVal, discountType]);
+  const itemizedSplit = useMemo(
+    () => calculateItemizedSplit(items, activeTipRate, friends, roundUp, taxPercent, discountVal, discountType),
+    [items, activeTipRate, friends, roundUp, taxPercent, discountVal, discountType]
+  );
 
-  // Unified active split depending on active mode
   const activeSplit = useMemo(() => {
-    if (splitMode === "itemized") {
-      return {
-        bill: itemizedSplit.subtotal,
-        discountVal: itemizedSplit.discountVal,
-        discountType: itemizedSplit.discountType,
-        discountAmount: itemizedSplit.discountAmount,
-        discountedSubtotal: itemizedSplit.discountedSubtotal,
-        taxPercent: itemizedSplit.taxPercent,
-        taxAmount: itemizedSplit.taxAmount,
-        tipPercent: itemizedSplit.tipPercent,
-        tipAmount: itemizedSplit.tipAmount,
-        total: itemizedSplit.total,
-        people: friends.length,
-        perPerson: friends.length > 0 ? itemizedSplit.total / friends.length : 0,
-        isRounded: itemizedSplit.isRounded,
-        roundingDifference: itemizedSplit.roundingDifference
-      };
-    }
-    return equalSplit;
+    if (splitMode !== "itemized") return equalSplit;
+    return {
+      bill: itemizedSplit.subtotal,
+      discountVal: itemizedSplit.discountVal,
+      discountType: itemizedSplit.discountType,
+      discountAmount: itemizedSplit.discountAmount,
+      discountedSubtotal: itemizedSplit.discountedSubtotal,
+      taxPercent: itemizedSplit.taxPercent,
+      taxAmount: itemizedSplit.taxAmount,
+      tipPercent: itemizedSplit.tipPercent,
+      tipAmount: itemizedSplit.tipAmount,
+      total: itemizedSplit.total,
+      rawTotal: itemizedSplit.rawTotal,
+      people: friends.length,
+      perPerson: friends.length > 0 ? itemizedSplit.total / friends.length : 0,
+      isRounded: itemizedSplit.isRounded,
+      roundingDifference: itemizedSplit.roundingDifference
+    };
   }, [splitMode, equalSplit, itemizedSplit, friends.length]);
 
-  // Compute who owes whom debt transfers
-  const settlements = useMemo(() => {
-    const friendShares = splitMode === "itemized"
-      ? itemizedSplit.breakdown
-      : friends.map((f) => ({ ...f, totalShare: activeSplit.perPerson }));
+  const partyWithShares = useMemo(
+    () =>
+      buildPartyWithBalances({
+        friends,
+        splitMode,
+        activeSplit,
+        itemizedSplit,
+        payerMode,
+        singlePayerId: effectiveSinglePayerId
+      }),
+    [friends, splitMode, activeSplit, itemizedSplit, payerMode, effectiveSinglePayerId]
+  );
 
-    const party = friendShares.map((f, idx) => ({
-      ...f,
-      paidAmount: idx === 0 ? activeSplit.total : 0
-    }));
+  const settlements = useMemo(
+    () => calculateSettlements(partyWithShares, currency),
+    [partyWithShares, currency]
+  );
 
-    return calculateSettlements(party, currency);
-  }, [splitMode, itemizedSplit, friends, activeSplit, currency]);
+  const handleUpdatePaidAmount = useCallback((friendId, rawValue) => {
+    const num = parseFloat(rawValue);
+    const safeAmount = Number.isFinite(num) && num >= 0 ? num : 0;
+    setFriends((prev) =>
+      prev.map((f) => (f.id === friendId ? { ...f, paidAmount: safeAmount } : f))
+    );
+  }, []);
 
-  // Deep-Link Share URL Handler
+  const toggleFriendPaid = useCallback(
+    (id) => {
+      playTick();
+      setFriends((prev) => prev.map((f) => (f.id === id ? { ...f, paid: !f.paid } : f)));
+    },
+    [playTick]
+  );
+
   const handleShareLink = useCallback(() => {
     playTick();
-    const currentState = {
+    const url = getShareableUrl({
       title: sessionTitle,
       category: sessionCategory,
       currency,
@@ -268,11 +255,12 @@ export default function App() {
       discountVal,
       discountType,
       taxPercent,
+      payerMode,
+      singlePayerId: effectiveSinglePayerId,
       friends,
       items
-    };
+    });
 
-    const url = getShareableUrl(currentState);
     if (navigator.clipboard) {
       navigator.clipboard.writeText(url).then(() => {
         showToast("Shareable link copied! Send to your friends ✨");
@@ -280,272 +268,312 @@ export default function App() {
     } else {
       showToast("Link: " + url);
     }
-  }, [sessionTitle, sessionCategory, currency, splitMode, billInput, activeTipRate, roundUp, discountVal, discountType, taxPercent, friends, items, playTick, showToast]);
+  }, [
+    sessionTitle,
+    sessionCategory,
+    currency,
+    splitMode,
+    billInput,
+    activeTipRate,
+    roundUp,
+    discountVal,
+    discountType,
+    taxPercent,
+    payerMode,
+    effectiveSinglePayerId,
+    friends,
+    items,
+    playTick,
+    showToast
+  ]);
 
-  // Save calculation to local history
-  const handleSaveHistory = useCallback((silent = false) => {
-    if (activeSplit.bill <= 0) {
-      if (!silent) showToast("Enter a bill amount before saving");
-      return;
-    }
+  const handleSaveHistory = useCallback(
+    (silent = false) => {
+      if (activeSplit.bill <= 0) {
+        if (!silent) showToast("Enter a bill amount before saving");
+        return;
+      }
 
-    const entry = {
-      id: String(Date.now()),
-      title: sessionTitle,
-      category: sessionCategory,
-      mode: splitMode,
-      bill: activeSplit.bill,
+      const entry = createHistoryEntry({
+        sessionTitle,
+        sessionCategory,
+        splitMode,
+        activeSplit,
+        discountVal,
+        discountType,
+        taxPercent,
+        currency,
+        items,
+        friends,
+        payerMode,
+        singlePayerId: effectiveSinglePayerId
+      });
+
+      setHistory((prev) => [entry, ...prev.filter((i) => i.id !== entry.id)].slice(0, 20));
+      if (!silent) {
+        playSuccessChime();
+        showToast("Check saved to local history! 💾");
+      }
+    },
+    [
+      activeSplit,
+      sessionTitle,
+      sessionCategory,
+      splitMode,
       discountVal,
       discountType,
-      discountAmount: activeSplit.discountAmount,
       taxPercent,
-      taxAmount: activeSplit.taxAmount,
-      tipPercent: activeSplit.tipPercent,
-      tipAmount: activeSplit.tipAmount,
-      total: activeSplit.total,
-      people: friends.length,
-      perPerson: activeSplit.perPerson,
-      isRounded: activeSplit.isRounded,
       currency,
-      items: splitMode === "itemized" ? items : undefined,
-      friends: friends.map((f) => ({ id: f.id, name: f.name, color: f.color })),
-      timestamp: new Date().toISOString()
-    };
+      items,
+      friends,
+      payerMode,
+      effectiveSinglePayerId,
+      showToast,
+      playSuccessChime
+    ]
+  );
 
-    setHistory((prev) => [
-      entry,
-      ...prev.filter((i) => i.id !== entry.id)
-    ].slice(0, 20));
-
-    if (!silent) {
-      playSuccessChime();
-      showToast("Check saved to local history! 💾");
-    }
-  }, [activeSplit, sessionTitle, sessionCategory, splitMode, friends, currency, items, discountVal, discountType, taxPercent, showToast, playSuccessChime]);
-
-  // Copy receipt summary to clipboard
   const handleCopySummary = useCallback(async () => {
     if (activeSplit.bill <= 0) {
       showToast("Please enter a bill amount first");
       return;
     }
 
-    const isItemized = splitMode === "itemized";
-    const friendData = isItemized ? itemizedSplit.breakdown : friends;
-    const text = buildReceiptSummary(activeSplit, currency, friendData, items, isItemized, settlements);
+    const text = buildReceiptSummary(
+      activeSplit,
+      currency,
+      partyWithShares,
+      items,
+      splitMode === "itemized",
+      settlements
+    );
 
     try {
       await navigator.clipboard.writeText(text);
       handleSaveHistory(true);
       playSuccessChime();
-      confetti({
-        particleCount: 85,
-        spread: 60,
-        origin: { y: 0.65 }
-      });
+      confetti({ particleCount: 85, spread: 60, origin: { y: 0.65 } });
       showToast("Receipt copied! Ready to paste in WhatsApp/Slack ✨");
     } catch {
       showToast("Could not access clipboard");
     }
-  }, [activeSplit, splitMode, itemizedSplit, friends, currency, items, settlements, handleSaveHistory, playSuccessChime, showToast]);
+  }, [activeSplit, currency, partyWithShares, items, splitMode, settlements, handleSaveHistory, playSuccessChime, showToast]);
 
-  // Share summary via Web Share API
   const handleShare = useCallback(async () => {
     if (activeSplit.bill <= 0) {
       showToast("Please enter a bill amount first");
       return;
     }
 
-    const isItemized = splitMode === "itemized";
-    const friendData = isItemized ? itemizedSplit.breakdown : friends;
-    const text = buildReceiptSummary(activeSplit, currency, friendData, items, isItemized, settlements);
+    const text = buildReceiptSummary(
+      activeSplit,
+      currency,
+      partyWithShares,
+      items,
+      splitMode === "itemized",
+      settlements
+    );
 
     if (navigator.share) {
       try {
-        await navigator.share({
-          title: `QuickSplit — ${sessionTitle}`,
-          text
-        });
+        await navigator.share({ title: `QuickSplit — ${sessionTitle}`, text });
         handleSaveHistory(true);
         showToast("Shared successfully!");
       } catch (e) {
-        if (e.name !== "AbortError") {
-          handleCopySummary();
-        }
+        if (e.name !== "AbortError") handleCopySummary();
       }
     } else {
       handleCopySummary();
     }
-  }, [activeSplit, sessionTitle, splitMode, itemizedSplit, friends, currency, items, settlements, handleSaveHistory, handleCopySummary, showToast]);
+  }, [activeSplit, sessionTitle, currency, partyWithShares, items, splitMode, settlements, handleSaveHistory, handleCopySummary, showToast]);
 
-  // Print formatted receipt
   const handlePrint = useCallback(() => {
     playTick();
     handleSaveHistory(true);
     window.print();
   }, [playTick, handleSaveHistory]);
 
-  // Export to CSV spreadsheet
   const handleExportCSV = useCallback(() => {
     playTick();
-    const friendData = splitMode === "itemized" ? itemizedSplit.breakdown : friends;
-    exportToCSV(activeSplit, currency, friendData, splitMode === "itemized" ? items : []);
+    exportToCSV(activeSplit, currency, partyWithShares, splitMode === "itemized" ? items : []);
     showToast("CSV summary spreadsheet exported! 📊");
-  }, [splitMode, activeSplit, currency, itemizedSplit, friends, items, playTick, showToast]);
+  }, [splitMode, activeSplit, currency, partyWithShares, items, playTick, showToast]);
 
-  // Reset form
   const handleReset = useCallback(() => {
     playBlipDown();
     setDiscountVal(0);
     setTaxPercent(0);
+    setTipPercent(15);
+    setIsCustomTip(false);
+    setCustomTipInput("");
+    setRoundUp(false);
+    setPayerMode("single");
+
     if (splitMode === "equal") {
       setBillInput("");
-      setTipPercent(15);
-      setIsCustomTip(false);
-      setCustomTipInput("");
-      setRoundUp(false);
       setFriends(DEFAULT_FRIENDS);
+      setSinglePayerId(DEFAULT_FRIENDS[0].id);
       showToast("Equal split reset to defaults");
-      if (billInputRef.current) billInputRef.current.focus();
+      billInputRef.current?.focus();
     } else {
       setItems([]);
-      setTipPercent(15);
-      setIsCustomTip(false);
-      setCustomTipInput("");
-      setRoundUp(false);
+      setFriends((prev) => prev.map((f, idx) => ({ ...f, paid: idx === 0, paidAmount: 0 })));
       showToast("Itemized order list cleared");
     }
   }, [splitMode, playBlipDown, showToast]);
 
-  // Restore history split
-  const handleRestoreHistory = useCallback((item) => {
-    playTick();
-    if (item.title) setSessionTitle(item.title);
-    if (item.category) setSessionCategory(item.category);
-    setCurrency(item.currency || DEFAULT_CURRENCY);
-    setSplitMode(item.mode || "equal");
+  const handleRestoreHistory = useCallback(
+    (item) => {
+      playTick();
+      const restoredMode = item.mode || item.splitMode || "equal";
+      if (item.title) setSessionTitle(item.title);
+      if (item.category) setSessionCategory(item.category);
+      setCurrency(CURRENCIES[item.currency] ? item.currency : DEFAULT_CURRENCY);
+      setSplitMode(restoredMode);
+      setDiscountVal(item.discountVal ?? 0);
+      setDiscountType(item.discountType || "percent");
+      setTaxPercent(item.taxPercent ?? 0);
 
-    if (item.discountVal !== undefined) setDiscountVal(item.discountVal);
-    if (item.discountType !== undefined) setDiscountType(item.discountType);
-    if (item.taxPercent !== undefined) setTaxPercent(item.taxPercent);
+      if (restoredMode === "itemized" && Array.isArray(item.items)) {
+        setItems(item.items);
+      } else {
+        setBillInput(String(item.bill ?? ""));
+      }
 
-    if (item.mode === "itemized" && Array.isArray(item.items) && item.items.length > 0) {
-      setItems(item.items);
-    } else {
-      setBillInput(String(item.bill));
-    }
+      const restoredTip = Number.isFinite(Number(item.tipPercent)) ? Number(item.tipPercent) : 15;
+      const isPreset = TIP_PRESETS.includes(restoredTip);
+      setTipPercent(isPreset ? restoredTip : 15);
+      setIsCustomTip(!isPreset);
+      setCustomTipInput(isPreset ? "" : String(restoredTip));
+      setRoundUp(Boolean(item.isRounded));
 
-    setTipPercent(item.tipPercent);
-    setIsCustomTip(!TIP_PRESETS.includes(item.tipPercent));
-    if (!TIP_PRESETS.includes(item.tipPercent)) {
-      setCustomTipInput(String(item.tipPercent));
-    }
-    setRoundUp(Boolean(item.isRounded));
+      if (Array.isArray(item.friends) && item.friends.length > 0) {
+        setFriends(
+          item.friends.map((f, idx) => ({
+            id: f.id || `p_${idx + 1}`,
+            name: f.name || `Friend ${idx + 1}`,
+            color: f.color || DEFAULT_FRIENDS[idx % DEFAULT_FRIENDS.length].color,
+            paid: Boolean(f.paid),
+            paidAmount: Number(f.paidAmount) || 0
+          }))
+        );
+      }
 
-    if (Array.isArray(item.friends) && item.friends.length > 0) {
-      setFriends(item.friends.map((f) => ({ ...f, paid: false })));
-    }
+      setPayerMode(item.payerMode === "multiple" ? "multiple" : "single");
+      if (item.singlePayerId) setSinglePayerId(item.singlePayerId);
 
-    setCurrentTab("calc");
-    showToast(`Restored: ${item.title || "Bill Split"}! ✨`);
-  }, [playTick, showToast]);
+      setCurrentTab("calc");
+      showToast(`Restored: ${item.title || "Bill Split"}! ✨`);
+    },
+    [playTick, showToast]
+  );
 
-  // Load a preset sample receipt
-  const handleLoadSample = useCallback((sample) => {
-    playSuccessChime();
-    setSessionTitle(sample.title.replace(/^[^a-zA-Z0-9]+/, "").trim());
-    setCurrency(sample.currency);
-    setSplitMode("itemized");
-    setItems(sample.items);
-    setDiscountVal(sample.discount || 0);
-    setDiscountType(sample.discountType || "percent");
-    setTaxPercent(sample.taxPercent || 0);
-    setTipPercent(sample.tipPercent || 15);
-    setIsCustomTip(false);
-    showToast(`Loaded ${sample.title}! ✨`);
-  }, [playSuccessChime, showToast]);
+  const handleLoadSample = useCallback(
+    (sample) => {
+      playSuccessChime();
+      setSessionTitle(sample.title.replace(/^[^a-zA-Z0-9]+/, "").trim());
+      setCurrency(sample.currency);
+      setSplitMode("itemized");
+      setItems(sample.items);
+      setDiscountVal(sample.discount || 0);
+      setDiscountType(sample.discountType || "percent");
+      setTaxPercent(sample.taxPercent || 0);
+      const sampleTip = sample.tipPercent ?? 15;
+      const isPreset = TIP_PRESETS.includes(sampleTip);
+      setTipPercent(isPreset ? sampleTip : 15);
+      setIsCustomTip(!isPreset);
+      setCustomTipInput(isPreset ? "" : String(sampleTip));
+      showToast(`Loaded ${sample.title}! ✨`);
+    },
+    [playSuccessChime, showToast]
+  );
 
-  // Import parsed items from Smart Paste
-  const handleImportParsedItems = useCallback((newParsedItems) => {
-    setSplitMode("itemized");
-    setItems((prev) => [...prev, ...newParsedItems]);
-    showToast(`Imported ${newParsedItems.length} items from receipt text! 📋`);
-  }, [showToast]);
+  const handleImportParsedItems = useCallback(
+    (newParsedItems) => {
+      setSplitMode("itemized");
+      setItems((prev) => [...prev, ...newParsedItems]);
+      showToast(`Imported ${newParsedItems.length} items from receipt text! 📋`);
+    },
+    [showToast]
+  );
 
-  // Delete history split
-  const handleDeleteHistory = useCallback((id) => {
-    playBlipDown();
-    setHistory((prev) => prev.filter((item) => item.id !== id));
-    showToast("Bill removed from history");
-  }, [playBlipDown, showToast]);
+  const handleDeleteHistory = useCallback(
+    (id) => {
+      playBlipDown();
+      setHistory((prev) => prev.filter((item) => item.id !== id));
+      showToast("Bill removed from history");
+    },
+    [playBlipDown, showToast]
+  );
 
-  // Clear all history
   const handleClearAllHistory = useCallback(() => {
     playBlipDown();
     setHistory([]);
     showToast("History cleared");
   }, [playBlipDown, showToast]);
 
-  // Friend paid status toggle
-  const toggleFriendPaid = useCallback((id) => {
-    playTick();
-    setFriends((prev) =>
-      prev.map((f) => (f.id === id ? { ...f, paid: !f.paid } : f))
-    );
-  }, [playTick]);
+  useSplitKeyboardShortcuts({
+    onSelectTab: setCurrentTab,
+    onCopySummary: handleCopySummary,
+    onSaveHistory: () => handleSaveHistory(false),
+    onToggleTheme: toggleTheme,
+    onToggleMode: () => {
+      playTick();
+      setSplitMode((prev) => (prev === "equal" ? "itemized" : "equal"));
+    },
+    onReset: handleReset,
+    onOpenHelp: () => setShowHelpModal(true)
+  });
 
-  // Keyboard Shortcuts (1-4, C, S, T, M, R)
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
-        return;
-      }
+  const taxDiscountPanel = (
+    <TaxAndDiscount
+      discountVal={discountVal}
+      setDiscountVal={setDiscountVal}
+      discountType={discountType}
+      setDiscountType={setDiscountType}
+      taxPercent={taxPercent}
+      setTaxPercent={setTaxPercent}
+      currency={currency}
+      discountAmount={activeSplit.discountAmount}
+      taxAmount={activeSplit.taxAmount}
+      playTick={playTick}
+    />
+  );
 
-      const key = e.key.toLowerCase();
-      if (key === "1") {
-        setCurrentTab("calc");
-      } else if (key === "2") {
-        setCurrentTab("settle");
-      } else if (key === "3") {
-        setCurrentTab("analytics");
-      } else if (key === "4") {
-        setCurrentTab("history");
-      } else if (key === "c") {
-        e.preventDefault();
-        handleCopySummary();
-      } else if (key === "s") {
-        e.preventDefault();
-        handleSaveHistory(false);
-      } else if (key === "t") {
-        e.preventDefault();
-        toggleTheme();
-      } else if (key === "m") {
-        e.preventDefault();
-        playTick();
-        setSplitMode((prev) => (prev === "equal" ? "itemized" : "equal"));
-      } else if (key === "r") {
-        e.preventDefault();
-        handleReset();
-      }
-    };
+  const tipSelectorPanel = (
+    <TipSelector
+      tipPercent={tipPercent}
+      setTipPercent={setTipPercent}
+      isCustomTip={isCustomTip}
+      setIsCustomTip={setIsCustomTip}
+      customTipInput={customTipInput}
+      setCustomTipInput={setCustomTipInput}
+      activeTipRate={activeTipRate}
+      tipAmount={activeSplit.tipAmount}
+      currency={currency}
+      playTipChime={playTipChime}
+    />
+  );
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleCopySummary, handleSaveHistory, toggleTheme, handleReset, playTick]);
+  const qrDefaultAmount =
+    splitMode === "equal"
+      ? activeSplit.perPerson
+      : partyWithShares.find((f) => !f.paid)?.totalShare || activeSplit.perPerson;
 
   return (
-    <div className={`min-h-screen ${theme === "dark" ? "dark bg-[#0f1115] text-[#f5f2eb]" : "bg-[#f5f2eb] text-[#1f1d1a]"} font-sans transition-colors duration-200 selection:bg-[#e05332] selection:text-white flex flex-col justify-between`}>
-      
-      {/* Toast Notification */}
+    <div
+      className={`min-h-screen ${
+        theme === "dark" ? "dark bg-[#0f1115] text-[#f5f2eb]" : "bg-[#f5f2eb] text-[#1c1917]"
+      } font-sans transition-colors duration-200 selection:bg-[#e05332] selection:text-white flex flex-col justify-between`}
+    >
       {toastMessage && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-5 py-2.5 rounded-full shadow-2xl bg-[#1f1d1a] text-white dark:bg-white dark:text-[#1f1d1a] text-xs sm:text-sm font-mono font-bold backdrop-blur-md transition-all animate-bounce no-print border border-white/10">
-          <Sparkles className="w-4 h-4 text-[#fbbf24]" />
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-5 py-2.5 rounded-full shadow-hard bg-[#1c1917] text-white dark:bg-[#f5f2eb] dark:text-[#1c1917] text-xs sm:text-sm font-mono font-bold transition-all no-print border-2 border-[#e05332]">
+          <Sparkles className="w-4 h-4 text-[#d97706]" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       <div>
-        {/* Modern Fintech Sticky Navbar */}
         <Navbar
           currentTab={currentTab}
           setCurrentTab={setCurrentTab}
@@ -560,10 +588,7 @@ export default function App() {
           playTick={playTick}
         />
 
-        {/* Main Application Container */}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-12 w-full">
-          
-          {/* Top Session Context Header */}
           <SessionHeader
             sessionTitle={sessionTitle}
             setSessionTitle={setSessionTitle}
@@ -579,14 +604,12 @@ export default function App() {
             playTick={playTick}
           />
 
-          {/* VIEW TAB 1: SPLIT CALCULATOR */}
           {currentTab === "calc" && (
             <div>
-              {/* Tactical Division Switcher & Live Register Ticker */}
               <div className="mb-6 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#15171c] p-3.5 sm:p-4 rounded-xl border-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-[#e05332] text-white flex items-center justify-center font-mono font-black text-lg shadow-hard-sm">
+                    <div className="w-10 h-10 rounded-lg bg-[#e05332] text-white flex items-center justify-center font-mono font-black text-lg border-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard-sm">
                       {splitMode === "equal" ? "=" : "÷"}
                     </div>
                     <div>
@@ -599,8 +622,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Mode Buttons */}
-                  <div className="flex items-center p-1 rounded-lg bg-[#ede7dc] dark:bg-[#0f1115] border border-[#ded8cb] dark:border-white/10">
+                  <div className="flex items-center p-1 rounded-lg bg-[#ede7dc] dark:bg-[#0f1115] border-2 border-[#1c1917] dark:border-[#2e323b]">
                     <button
                       onClick={() => {
                         playTick();
@@ -634,36 +656,35 @@ export default function App() {
 
                 {/* Live Audit Ticker Ribbon */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
-                  <div className="bg-[#fdfbf7] dark:bg-[#15171c] p-2.5 rounded-lg border border-[#ded8cb] dark:border-white/10 flex items-center justify-between">
+                  <div className="bg-[#fdfbf7] dark:bg-[#15171c] p-2.5 rounded-lg border-2 border-[#ded8cb] dark:border-[#2e323b] flex items-center justify-between">
                     <span className="text-[10px] text-[#756f68] uppercase">Subtotal</span>
                     <span className="font-bold text-[#1c1917] dark:text-[#f5f2eb]">
                       {formatCurrency(activeSplit.bill, currency)}
                     </span>
                   </div>
-                  <div className="bg-[#fdfbf7] dark:bg-[#15171c] p-2.5 rounded-lg border border-[#ded8cb] dark:border-white/10 flex items-center justify-between">
+                  <div className="bg-[#fdfbf7] dark:bg-[#15171c] p-2.5 rounded-lg border-2 border-[#ded8cb] dark:border-[#2e323b] flex items-center justify-between">
                     <span className="text-[10px] text-[#756f68] uppercase">Tax &amp; Tip</span>
                     <span className="font-bold text-[#0d9488]">
                       +{formatCurrency(activeSplit.taxAmount + activeSplit.tipAmount, currency)}
                     </span>
                   </div>
-                  <div className="bg-[#fdfbf7] dark:bg-[#15171c] p-2.5 rounded-lg border border-[#ded8cb] dark:border-white/10 flex items-center justify-between">
+                  <div className="bg-[#fdfbf7] dark:bg-[#15171c] p-2.5 rounded-lg border-2 border-[#ded8cb] dark:border-[#2e323b] flex items-center justify-between">
                     <span className="text-[10px] text-[#756f68] uppercase">Total Check</span>
                     <span className="font-black text-[#e05332] dark:text-[#f97316]">
                       {formatCurrency(activeSplit.total, currency)}
                     </span>
                   </div>
-                  <div className="bg-[#fdfbf7] dark:bg-[#15171c] p-2.5 rounded-lg border border-[#ded8cb] dark:border-white/10 flex items-center justify-between">
+                  <div className="bg-[#fdfbf7] dark:bg-[#15171c] p-2.5 rounded-lg border-2 border-[#ded8cb] dark:border-[#2e323b] flex items-center justify-between">
                     <span className="text-[10px] text-[#756f68] uppercase">Crew Status</span>
                     <span className="font-bold text-[#1c1917] dark:text-[#f5f2eb]">
-                      {friends.length} ({friends.filter(f => f.paid).length} Paid)
+                      {friends.length} ({friends.filter((f) => f.paid).length} Paid)
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* 3-Zone Rearranged Tactical Workspace */}
+              {/* 3-Zone Tactical Workspace */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6 items-start">
-                {/* Zone 1: Financial Inputs / Items Entry (4 cols) */}
                 <div className="lg:col-span-4 space-y-5">
                   {splitMode === "equal" ? (
                     <>
@@ -675,30 +696,8 @@ export default function App() {
                         playTick={playTick}
                         playBlipDown={playBlipDown}
                       />
-                      <TaxAndDiscount
-                        discountVal={discountVal}
-                        setDiscountVal={setDiscountVal}
-                        discountType={discountType}
-                        setDiscountType={setDiscountType}
-                        taxPercent={taxPercent}
-                        setTaxPercent={setTaxPercent}
-                        currency={currency}
-                        discountAmount={activeSplit.discountAmount}
-                        taxAmount={activeSplit.taxAmount}
-                        playTick={playTick}
-                      />
-                      <TipSelector
-                        tipPercent={tipPercent}
-                        setTipPercent={setTipPercent}
-                        isCustomTip={isCustomTip}
-                        setIsCustomTip={setIsCustomTip}
-                        customTipInput={customTipInput}
-                        setCustomTipInput={setCustomTipInput}
-                        activeTipRate={activeTipRate}
-                        tipAmount={activeSplit.tipAmount}
-                        currency={currency}
-                        playTipChime={playTipChime}
-                      />
+                      {taxDiscountPanel}
+                      {tipSelectorPanel}
                     </>
                   ) : (
                     <ItemizedSplitForm
@@ -716,7 +715,6 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Zone 2: Crew Roster & Distribution Adjustments (4 cols) */}
                 <div className="lg:col-span-4 space-y-5">
                   <GroupManager
                     friends={friends}
@@ -726,44 +724,22 @@ export default function App() {
                     setRoundUp={setRoundUp}
                     showToast={showToast}
                     playTick={playTick}
+                    playBlipDown={playBlipDown}
                   />
 
                   {splitMode === "itemized" && (
                     <>
-                      <TaxAndDiscount
-                        discountVal={discountVal}
-                        setDiscountVal={setDiscountVal}
-                        discountType={discountType}
-                        setDiscountType={setDiscountType}
-                        taxPercent={taxPercent}
-                        setTaxPercent={setTaxPercent}
-                        currency={currency}
-                        discountAmount={activeSplit.discountAmount}
-                        taxAmount={activeSplit.taxAmount}
-                        playTick={playTick}
-                      />
-                      <TipSelector
-                        tipPercent={tipPercent}
-                        setTipPercent={setTipPercent}
-                        isCustomTip={isCustomTip}
-                        setIsCustomTip={setIsCustomTip}
-                        customTipInput={customTipInput}
-                        setCustomTipInput={setCustomTipInput}
-                        activeTipRate={activeTipRate}
-                        tipAmount={activeSplit.tipAmount}
-                        currency={currency}
-                        playTipChime={playTipChime}
-                      />
+                      {taxDiscountPanel}
+                      {tipSelectorPanel}
                     </>
                   )}
                 </div>
 
-                {/* Zone 3: Perforated Thermal Receipt Slip & Action Deck (4 cols) */}
                 <div className="md:col-span-2 lg:col-span-4">
                   <ReceiptCard
                     splitMode={splitMode}
                     activeSplit={activeSplit}
-                    itemizedSplit={itemizedSplit}
+                    partyWithShares={partyWithShares}
                     currency={currency}
                     friends={friends}
                     items={items}
@@ -775,6 +751,7 @@ export default function App() {
                     onReset={handleReset}
                     onOpenQR={() => setShowQRModal(true)}
                     onOpenSettlement={() => setCurrentTab("settle")}
+                    onOpenQuickSettle={() => setShowSettlementModal(true)}
                     onExportCSV={handleExportCSV}
                     onCopyShareableLink={handleShareLink}
                     showToast={showToast}
@@ -785,14 +762,17 @@ export default function App() {
             </div>
           )}
 
-          {/* VIEW TAB 2: SETTLEMENT LEDGER */}
           {currentTab === "settle" && (
             <SettlementLedgerView
               friends={friends}
-              setFriends={setFriends}
-              itemizedSplit={itemizedSplit}
-              activeSplit={activeSplit}
-              splitMode={splitMode}
+              partyWithShares={partyWithShares}
+              settlements={settlements}
+              totalCheck={activeSplit.total}
+              payerMode={payerMode}
+              setPayerMode={setPayerMode}
+              singlePayerId={effectiveSinglePayerId}
+              setSinglePayerId={setSinglePayerId}
+              onUpdatePaidAmount={handleUpdatePaidAmount}
               currency={currency}
               onOpenQR={() => setShowQRModal(true)}
               showToast={showToast}
@@ -800,11 +780,10 @@ export default function App() {
             />
           )}
 
-          {/* VIEW TAB 3: ANALYTICS & AUDIT */}
           {currentTab === "analytics" && (
             <AnalyticsView
               friends={friends}
-              items={items}
+              partyWithShares={partyWithShares}
               itemizedSplit={itemizedSplit}
               activeSplit={activeSplit}
               splitMode={splitMode}
@@ -815,7 +794,6 @@ export default function App() {
             />
           )}
 
-          {/* VIEW TAB 4: HISTORY ARCHIVES */}
           {currentTab === "history" && (
             <HistoryView
               history={history}
@@ -827,26 +805,22 @@ export default function App() {
               playTick={playTick}
             />
           )}
-
         </main>
       </div>
 
-      {/* Modern Clean Footer */}
       <Footer
         onSelectTab={(tabId) => setCurrentTab(tabId)}
         onOpenHelp={() => setShowHelpModal(true)}
         playTick={playTick}
       />
 
-      {/* Floating Back to Top Button */}
       <BackToTop playTick={playTick} />
 
-      {/* Modals & Dialogs */}
       <UpiModal
         isOpen={showQRModal}
         onClose={() => setShowQRModal(false)}
-        amount={splitMode === "itemized" ? itemizedSplit.total : activeSplit.total}
-        currency={currency}
+        amount={qrDefaultAmount}
+        partyWithShares={partyWithShares}
         showToast={showToast}
         playTick={playTick}
       />
@@ -855,8 +829,13 @@ export default function App() {
         isOpen={showSettlementModal}
         onClose={() => setShowSettlementModal(false)}
         friends={friends}
-        setFriends={setFriends}
-        totalCheck={splitMode === "itemized" ? itemizedSplit.total : activeSplit.total}
+        settlements={settlements}
+        totalCheck={activeSplit.total}
+        payerMode={payerMode}
+        setPayerMode={setPayerMode}
+        singlePayerId={effectiveSinglePayerId}
+        setSinglePayerId={setSinglePayerId}
+        onUpdatePaidAmount={handleUpdatePaidAmount}
         currency={currency}
         showToast={showToast}
         playTick={playTick}
@@ -866,7 +845,7 @@ export default function App() {
         isOpen={showSmartPasteModal}
         onClose={() => setShowSmartPasteModal(false)}
         onImportItems={handleImportParsedItems}
-        defaultFriends={friends}
+        friends={friends}
         currency={currency}
         showToast={showToast}
         playTick={playTick}
@@ -879,11 +858,7 @@ export default function App() {
         playTick={playTick}
       />
 
-      <HelpModal
-        isOpen={showHelpModal}
-        onClose={() => setShowHelpModal(false)}
-      />
-
+      <HelpModal isOpen={showHelpModal} onClose={() => setShowHelpModal(false)} />
     </div>
   );
 }

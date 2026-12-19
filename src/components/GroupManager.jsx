@@ -2,6 +2,17 @@ import React, { useState, useRef } from "react";
 import { Users, Minus, Plus, UserPlus, Check, X, Sparkles } from "lucide-react";
 import { AVATAR_COLORS } from "../constants";
 
+function pruneRemovedFriendsFromItems(items, activeFriendIds) {
+  const validSet = new Set(activeFriendIds);
+  return items.map((item) => {
+    const remaining = (item.sharedBy || []).filter((id) => validSet.has(id));
+    return {
+      ...item,
+      sharedBy: remaining.length > 0 ? remaining : [...activeFriendIds]
+    };
+  });
+}
+
 export default function GroupManager({
   friends,
   setFriends,
@@ -17,30 +28,33 @@ export default function GroupManager({
   const [editingFriendId, setEditingFriendId] = useState(null);
   const addFriendInputRef = useRef(null);
 
-  // Set group count via stepper / presets
   const handleSetPeopleCount = (count) => {
     playTick();
     const target = Math.max(1, Math.min(20, count));
     if (target === friends.length) return;
 
     if (target > friends.length) {
-      const newFriends = [...friends];
+      const nextFriends = [...friends];
       for (let i = friends.length; i < target; i++) {
-        const color = AVATAR_COLORS[i % AVATAR_COLORS.length];
-        newFriends.push({
+        nextFriends.push({
           id: `p_${Date.now()}_${i}`,
           name: `Person ${i + 1}`,
-          color,
-          paid: false
+          color: AVATAR_COLORS[i % AVATAR_COLORS.length],
+          paid: false,
+          paidAmount: 0
         });
       }
-      setFriends(newFriends);
+      setFriends(nextFriends);
     } else {
-      setFriends(friends.slice(0, target));
+      const truncated = friends.slice(0, target);
+      setFriends(truncated);
+      if (setItems) {
+        const remainingIds = truncated.map((f) => f.id);
+        setItems((prev) => pruneRemovedFriendsFromItems(prev, remainingIds));
+      }
     }
   };
 
-  // Add individual friend by custom name
   const handleAddCustomFriend = (e) => {
     e.preventDefault();
     const name = newFriendName.trim() || `Person ${friends.length + 1}`;
@@ -50,12 +64,12 @@ export default function GroupManager({
     }
 
     playTick();
-    const color = AVATAR_COLORS[friends.length % AVATAR_COLORS.length];
     const newFriend = {
       id: `p_${Date.now()}`,
       name,
-      color,
-      paid: false
+      color: AVATAR_COLORS[friends.length % AVATAR_COLORS.length],
+      paid: false,
+      paidAmount: 0
     };
 
     setFriends((prev) => [...prev, newFriend]);
@@ -64,7 +78,6 @@ export default function GroupManager({
     showToast(`Added ${name} to group`);
   };
 
-  // Remove a specific friend by ID
   const handleRemoveFriend = (friendId, e) => {
     if (e) e.stopPropagation();
     if (friends.length <= 1) {
@@ -72,27 +85,19 @@ export default function GroupManager({
       return;
     }
 
-    playBlipDown();
+    playBlipDown?.();
     const friendToRemove = friends.find((f) => f.id === friendId);
-    setFriends((prev) => prev.filter((f) => f.id !== friendId));
+    const remainingFriends = friends.filter((f) => f.id !== friendId);
+    setFriends(remainingFriends);
 
-    // Also remove from any itemized items
     if (setItems) {
-      setItems((prev) =>
-        prev.map((item) => {
-          const remaining = (item.sharedBy || []).filter((id) => id !== friendId);
-          return {
-            ...item,
-            sharedBy: remaining.length > 0 ? remaining : friends.filter((f) => f.id !== friendId).map((f) => f.id)
-          };
-        })
-      );
+      const remainingIds = remainingFriends.map((f) => f.id);
+      setItems((prev) => pruneRemovedFriendsFromItems(prev, remainingIds));
     }
 
     showToast(`Removed ${friendToRemove?.name || "person"}`);
   };
 
-  // Toggle friend paid status
   const togglePaid = (id) => {
     playTick();
     setFriends((prev) =>
@@ -100,7 +105,6 @@ export default function GroupManager({
     );
   };
 
-  // Update friend name inline
   const handleUpdateName = (id, newName) => {
     setFriends((prev) =>
       prev.map((f) => (f.id === id ? { ...f, name: newName.trim() || f.name } : f))
@@ -115,7 +119,7 @@ export default function GroupManager({
           <Users className="w-3.5 h-3.5 text-[#0d9488]" />
           Split Group ({friends.length} {friends.length === 1 ? "Person" : "People"})
         </label>
-        
+
         {/* Stepper Buttons */}
         <div className="flex items-center gap-2">
           <button
@@ -163,9 +167,7 @@ export default function GroupManager({
           type="button"
           onClick={() => {
             setShowAddFriend(!showAddFriend);
-            setTimeout(() => {
-              if (addFriendInputRef.current) addFriendInputRef.current.focus();
-            }, 50);
+            setTimeout(() => addFriendInputRef.current?.focus(), 50);
           }}
           className="text-xs font-mono font-bold text-[#e05332] hover:underline flex items-center gap-1 cursor-pointer"
         >
@@ -176,18 +178,21 @@ export default function GroupManager({
 
       {/* Inline Add Person Form */}
       {showAddFriend && (
-        <form onSubmit={handleAddCustomFriend} className="flex gap-2 mb-4 p-2.5 rounded-xl bg-[#f5f2eb] dark:bg-white/5 border border-[#e3ded4] dark:border-white/10 animate-fade-in">
+        <form
+          onSubmit={handleAddCustomFriend}
+          className="flex gap-2 mb-4 p-2.5 rounded-lg bg-[#f5f2eb] dark:bg-[#0f1115] border-2 border-[#1c1917] dark:border-[#2e323b] animate-fade-in"
+        >
           <input
             ref={addFriendInputRef}
             type="text"
-            placeholder="Friend name (e.g. Maya)"
+            placeholder="Member name (e.g. Guest)"
             value={newFriendName}
             onChange={(e) => setNewFriendName(e.target.value)}
-            className="flex-1 px-3 py-1.5 text-xs font-mono rounded-lg border border-[#e3ded4] dark:border-white/10 bg-white dark:bg-[#181a20] focus:outline-none focus:border-[#e05332]"
+            className="flex-1 px-3 py-1.5 text-xs font-mono rounded-md border border-[#ded8cb] dark:border-[#2e323b] bg-white dark:bg-[#181a20] text-[#1c1917] dark:text-[#f5f2eb] focus:outline-none focus:border-[#e05332]"
           />
           <button
             type="submit"
-            className="px-3.5 py-1.5 rounded-lg bg-[#e05332] hover:bg-[#c84324] text-white text-xs font-mono font-bold cursor-pointer transition-colors shadow-xs"
+            className="px-3.5 py-1.5 rounded-md bg-[#e05332] hover:bg-[#c84324] text-white text-xs font-mono font-bold cursor-pointer transition-colors border-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard-sm"
           >
             Add
           </button>
@@ -195,7 +200,7 @@ export default function GroupManager({
       )}
 
       {/* Friend Chips Grid */}
-      <div className="pt-2 border-t border-[#e3ded4] dark:border-white/10">
+      <div className="pt-2 border-t border-[#ded8cb] dark:border-white/10">
         <span className="text-[11px] font-mono text-[#756f68] block mb-2.5">
           Tap name to edit, checkmark to toggle paid:
         </span>
@@ -207,12 +212,12 @@ export default function GroupManager({
                 key={friend.id}
                 className={`flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-full border text-xs font-mono font-bold transition-all ${
                   friend.paid
-                    ? "bg-[#0d9488]/10 border-[#0d9488]/30 text-[#0d9488]"
-                    : "bg-[#f5f2eb] dark:bg-white/5 border-[#e3ded4] dark:border-white/10 text-[#1f1d1a] dark:text-[#f5f2eb]"
+                    ? "bg-[#0d9488]/10 border-[#0d9488]/40 text-[#0d9488]"
+                    : "bg-[#f5f2eb] dark:bg-white/5 border-[#ded8cb] dark:border-white/10 text-[#1c1917] dark:text-[#f5f2eb]"
                 }`}
               >
                 <span
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-white font-bold shadow-xs select-none"
+                  className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-white font-bold select-none"
                   style={{ backgroundColor: friend.color }}
                 >
                   {friend.name.charAt(0).toUpperCase()}
@@ -227,7 +232,7 @@ export default function GroupManager({
                     onKeyDown={(e) => {
                       if (e.key === "Enter") handleUpdateName(friend.id, e.target.value);
                     }}
-                    className="w-20 bg-white dark:bg-[#181a20] px-1 py-0.5 rounded border border-[#e05332] text-xs focus:outline-none"
+                    className="w-20 bg-white dark:bg-[#181a20] text-[#1c1917] dark:text-[#f5f2eb] px-1 py-0.5 rounded border border-[#e05332] text-xs focus:outline-none"
                   />
                 ) : (
                   <span
@@ -239,11 +244,10 @@ export default function GroupManager({
                   </span>
                 )}
 
-                {/* Paid Toggle Button */}
                 <button
                   type="button"
                   onClick={() => togglePaid(friend.id)}
-                  className="ml-1 p-0.5 hover:bg-[#e9e4d8] dark:hover:bg-white/10 rounded-full transition-colors cursor-pointer"
+                  className="ml-1 p-0.5 hover:bg-[#ede7dc] dark:hover:bg-white/10 rounded-full transition-colors cursor-pointer"
                   title={friend.paid ? "Mark pending" : "Mark paid"}
                 >
                   {friend.paid ? (
@@ -253,12 +257,11 @@ export default function GroupManager({
                   )}
                 </button>
 
-                {/* Remove Button */}
                 {friends.length > 1 && (
                   <button
                     type="button"
                     onClick={(e) => handleRemoveFriend(friend.id, e)}
-                    className="p-0.5 hover:text-rose-500 rounded-full transition-colors cursor-pointer text-[#756f68] ml-0.5"
+                    className="p-0.5 hover:text-rose-600 rounded-full transition-colors cursor-pointer text-[#756f68] ml-0.5"
                     title={`Remove ${friend.name}`}
                   >
                     <X className="w-3 h-3" />
@@ -271,9 +274,9 @@ export default function GroupManager({
       </div>
 
       {/* Round Up Toggle Switch */}
-      <div className="mt-5 pt-4 border-t border-[#e3ded4] dark:border-white/10 flex items-center justify-between">
+      <div className="mt-5 pt-4 border-t border-[#ded8cb] dark:border-white/10 flex items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <div className="flex items-center gap-1.5 font-bold text-sm text-[#1f1d1a] dark:text-[#f5f2eb]">
+          <div className="flex items-center gap-1.5 font-bold text-sm text-[#1c1917] dark:text-[#f5f2eb]">
             <Sparkles className="w-4 h-4 text-[#d97706]" />
             Round up per person
           </div>
@@ -287,12 +290,13 @@ export default function GroupManager({
             playTick();
             setRoundUp(!roundUp);
           }}
-          className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
-            roundUp ? "bg-[#e05332] justify-end" : "bg-[#dcd4c5] dark:bg-slate-700 justify-start"
+          className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 border-2 border-[#1c1917] dark:border-[#2e323b] ${
+            roundUp ? "bg-[#e05332] justify-end" : "bg-[#ded8cb] dark:bg-[#2a2e39] justify-start"
           }`}
           aria-pressed={roundUp}
+          aria-label="Toggle round up per person"
         >
-          <span className="w-4 h-4 rounded-full bg-white shadow-xs transform transition-transform" />
+          <span className="w-3.5 h-3.5 rounded-full bg-white shadow-xs transform transition-transform" />
         </button>
       </div>
     </div>

@@ -5,6 +5,7 @@ export * from "./utils/settlement.js";
 export * from "./utils/parser.js";
 export * from "./utils/csv.js";
 export * from "./utils/shareLink.js";
+export * from "./utils/storage.js";
 
 // Backwards compatibility for playSoftClick
 let audioCtx = null;

@@ -185,13 +185,47 @@
     var taxAmount = roundCurrency(discountedSubtotal * (validTax / 100));
     var rawTipAmount = roundCurrency(discountedSubtotal * (validTip / 100));
     var rawTotal = roundCurrency(discountedSubtotal + taxAmount + rawTipAmount);
+    var totalCents = Math.max(0, Math.round((rawTotal + Number.EPSILON) * 100));
 
-    var effectiveMultiplier = subtotal > 0 ? (discountedSubtotal + taxAmount + rawTipAmount) / subtotal : 1;
+    var exactCents = friends.map(function (f) {
+      return (friendTotals[f.id] || 0) * 100;
+    });
+    var exactTotalCents = exactCents.reduce(function (sum, c) { return sum + c; }, 0);
+    var scale = exactTotalCents > 0 ? totalCents / exactTotalCents : 0;
 
-    var breakdown = friends.map(function (f) {
+    var entries = exactCents.map(function (c, idx) {
+      var scaled = c * scale;
+      var floored = Math.floor(scaled + 1e-9);
+      return { index: idx, floored: floored, remainder: scaled - floored };
+    });
+
+    var allocations = entries.map(function (e) { return e.floored; });
+    var diffCents = totalCents - allocations.reduce(function (sum, c) { return sum + c; }, 0);
+
+    if (diffCents > 0 && entries.length > 0) {
+      var rankedInc = entries.slice().sort(function (a, b) {
+        return (b.remainder - a.remainder) || (a.index - b.index);
+      });
+      for (var i = 0; i < diffCents; i++) {
+        allocations[rankedInc[i % rankedInc.length].index] += 1;
+      }
+    } else if (diffCents < 0 && entries.length > 0) {
+      var rankedDec = entries.slice().sort(function (a, b) {
+        return (a.remainder - b.remainder) || (a.index - b.index);
+      });
+      var toRemove = Math.abs(diffCents);
+      for (var j = 0; j < rankedDec.length && toRemove > 0; j++) {
+        if (allocations[rankedDec[j].index] > 0) {
+          allocations[rankedDec[j].index] -= 1;
+          toRemove -= 1;
+        }
+      }
+    }
+
+    var breakdown = friends.map(function (f, idx) {
       var itemShare = friendTotals[f.id] || 0;
       var discountedShare = roundCurrency(itemShare * discountRatio);
-      var shareTotal = roundCurrency(itemShare * effectiveMultiplier);
+      var shareTotal = roundCurrency((allocations[idx] || 0) / 100);
 
       return {
         id: f.id,

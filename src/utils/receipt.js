@@ -20,7 +20,6 @@ export function buildReceiptSummary(
   });
 
   const title = isItemized ? `🧾 *QuickSplit — Itemized Receipt*` : `🧾 *QuickSplit — Bill Summary*`;
-
   const lines = [title, `📅 ${dateStr}`, `──────────────────────────`];
 
   if (isItemized && items.length > 0) {
@@ -79,7 +78,6 @@ export function buildReceiptSummary(
     });
   }
 
-  // Who owes whom settlement instructions
   if (settlements && settlements.length > 0) {
     lines.push(`──────────────────────────`, `🤝 *Settlement Plan (Who owes whom):*`);
     settlements.forEach((s) => {
@@ -87,7 +85,20 @@ export function buildReceiptSummary(
     });
   }
 
-  lines.push(`──────────────────────────`, `_Calculated with QuickSplit ✨_`);
-
+  lines.push(`──────────────────────────`, `_Calculated with QuickSplit Pro ✨_`);
   return lines.join("\n");
+}
+
+/**
+ * Formats a concise, copy-ready settlement transfer summary for group chats.
+ */
+export function formatSettlementPlanText(settlements = [], totalCheck = 0, currencyCode = DEFAULT_CURRENCY) {
+  return [
+    `🤝 QuickSplit Pro — Settlement Plan`,
+    `Total Check: ${formatCurrency(totalCheck, currencyCode)}`,
+    `──────────────────────────────`,
+    ...settlements.map((s, idx) => `${idx + 1}. ${s.from} ➔ pays ${s.to}: ${s.formatted}`),
+    `──────────────────────────────`,
+    `Calculated client-side with QuickSplit Pro`
+  ].join("\n");
 }

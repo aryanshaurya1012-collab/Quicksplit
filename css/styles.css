@@ -2002,7 +2002,7 @@ fieldset.field {
   font-weight: 700;
   background: var(--violet-soft);
   color: var(--violet);
-  border: 1px solid rgba(109, 74, 255, 0.2);
+  border: 1px solid rgba(224, 83, 50, 0.25);
 }
 
 .smart-paste-panel {

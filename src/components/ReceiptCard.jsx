@@ -1,30 +1,24 @@
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import * as htmlToImage from "html-to-image";
 import {
-  Receipt,
   Copy,
   Share2,
   BookmarkPlus,
   Printer,
-  RotateCcw,
   QrCode,
-  ShieldCheck,
-  Sparkles,
   Download,
   FileSpreadsheet,
   Handshake,
-  Link,
-  Tag,
-  CheckCircle2,
   Clock
 } from "lucide-react";
 import { formatCurrency, formatTip } from "../utils/currency.js";
-import SplitVisualizer from "./SplitVisualizer.jsx";
+
+const BARCODE_WEIGHTS = [2, 4, 1, 3, 2, 5, 1, 4, 2, 3, 1, 5, 3, 2, 4, 1, 3, 2, 4, 1, 5, 2, 3, 1, 4, 2, 3, 1, 5, 2];
 
 export default function ReceiptCard({
   splitMode,
   activeSplit,
-  itemizedSplit,
+  partyWithShares = [],
   currency,
   friends,
   items,
@@ -33,11 +27,9 @@ export default function ReceiptCard({
   onShare,
   onSave,
   onPrint,
-  onReset,
   onOpenQR,
   onOpenSettlement,
   onExportCSV,
-  onCopyShareableLink,
   showToast,
   playTick
 }) {
@@ -45,11 +37,13 @@ export default function ReceiptCard({
   const [isExportingImage, setIsExportingImage] = useState(false);
 
   const isItemized = splitMode === "itemized";
-  const breakdownList = isItemized
-    ? itemizedSplit.breakdown
-    : friends.map((f) => ({ ...f, totalShare: activeSplit.perPerson }));
+  const breakdownList = partyWithShares.length > 0 ? partyWithShares : friends;
 
-  // Handle PNG Image Download
+  const voucherSerial = useMemo(() => {
+    const seed = Math.round((Number(activeSplit.total) || 0) * 100) + friends.length * 137 + items.length * 41;
+    return `QS-${String((seed % 899999) + 100000)}`;
+  }, [activeSplit.total, friends.length, items.length]);
+
   const handleDownloadImage = async () => {
     if (!receiptCardRef.current) return;
     playTick();
@@ -74,7 +68,6 @@ export default function ReceiptCard({
     }
   };
 
-  const allPaid = friends.every((f) => f.paid);
   const paidCount = friends.filter((f) => f.paid).length;
 
   return (
@@ -90,12 +83,12 @@ export default function ReceiptCard({
             <span>REG #04</span>
             <span className="flex items-center gap-1">
               <Clock className="w-2.5 h-2.5" />
-              {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              {new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
             <span>TABLE 07</span>
           </div>
 
-          <div className="inline-block px-3 py-1 bg-[#1f1d1a] text-white dark:bg-[#f5f2eb] dark:text-[#0f1115] text-xs font-black uppercase tracking-widest rounded-sm mb-1">
+          <div className="inline-block px-3 py-1 bg-[#1c1917] text-white dark:bg-[#f5f2eb] dark:text-[#0f1115] text-xs font-black uppercase tracking-widest rounded-sm mb-1">
             QUICKSPLIT CHECKOUT
           </div>
           <div className="text-[10px] text-[#756f68] dark:text-[#a39cae] tracking-tight">
@@ -105,12 +98,12 @@ export default function ReceiptCard({
 
         <div className="p-5 space-y-5">
           {/* Main Key Figures Callout */}
-          <div className="bg-[#f5f2eb] dark:bg-[#0f1115] border border-[#e3ded4] dark:border-white/5 rounded-xl p-4 text-center">
+          <div className="bg-[#f5f2eb] dark:bg-[#0f1115] border border-[#ded8cb] dark:border-white/10 rounded-xl p-4 text-center">
             <span className="text-[10px] font-bold uppercase tracking-widest text-[#756f68] dark:text-[#a39cae] block mb-1">
               {isItemized ? "Total Check" : "Amount Each Pays"}
             </span>
             <div className="text-3xl sm:text-4xl font-black font-mono text-[#e05332] dark:text-[#f97316] tracking-tight">
-              {formatCurrency(isItemized ? itemizedSplit.total : activeSplit.perPerson, currency)}
+              {formatCurrency(isItemized ? activeSplit.total : activeSplit.perPerson, currency)}
             </div>
             <div className="text-[11px] font-medium text-[#756f68] dark:text-[#a39cae] mt-1">
               {isItemized ? (
@@ -119,16 +112,14 @@ export default function ReceiptCard({
                 <span>
                   Split evenly between {friends.length} {friends.length === 1 ? "person" : "people"}
                   {activeSplit.isRounded && (
-                    <span className="ml-1 text-[#d97706] font-bold">
-                      (Rounded up)
-                    </span>
+                    <span className="ml-1 text-[#d97706] font-bold">(Rounded up)</span>
                   )}
                 </span>
               )}
             </div>
           </div>
 
-          {/* Itemized Order Breakdown or Line Summary */}
+          {/* Itemized Order Breakdown */}
           {isItemized && items.length > 0 && (
             <div className="space-y-2 border-b border-dashed border-[#dcd4c5] dark:border-white/10 pb-4">
               <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-[#756f68]">
@@ -188,7 +179,7 @@ export default function ReceiptCard({
               </div>
             )}
 
-            <div className="flex justify-between pt-2 border-t border-[#e3ded4] dark:border-white/10 text-sm font-black">
+            <div className="flex justify-between pt-2 border-t border-[#ded8cb] dark:border-white/10 text-sm font-black">
               <span>TOTAL CHECK</span>
               <span className="text-[#e05332] dark:text-[#f97316]">
                 {formatCurrency(activeSplit.total, currency)}
@@ -206,59 +197,56 @@ export default function ReceiptCard({
             </div>
 
             <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-              {breakdownList.map((friend) => {
-                const fData = friends.find((f) => f.id === friend.id) || friend;
-                return (
-                  <div
-                    key={friend.id}
-                    onClick={() => toggleFriendPaid(friend.id)}
-                    className={`flex items-center justify-between p-2 rounded-lg border text-xs cursor-pointer transition-all ${
-                      fData.paid
-                        ? "bg-[#0d9488]/10 border-[#0d9488]/30 text-[#0d9488]"
-                        : "bg-[#f5f2eb]/60 dark:bg-white/5 border-[#e3ded4] dark:border-white/10 hover:border-[#e05332]"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div
-                        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: fData.color }}
-                      />
-                      <span className="font-bold truncate">{friend.name}</span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold">
-                        {formatCurrency(friend.totalShare || 0, currency)}
-                      </span>
-                      <span
-                        className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded ${
-                          fData.paid
-                            ? "bg-[#0d9488] text-white"
-                            : "bg-[#756f68]/20 text-[#756f68]"
-                        }`}
-                      >
-                        {fData.paid ? "PAID" : "DUE"}
-                      </span>
-                    </div>
+              {breakdownList.map((member) => (
+                <div
+                  key={member.id}
+                  onClick={() => toggleFriendPaid(member.id)}
+                  className={`flex items-center justify-between p-2 rounded-lg border text-xs cursor-pointer transition-all ${
+                    member.paid
+                      ? "bg-[#0d9488]/10 border-[#0d9488]/30 text-[#0d9488]"
+                      : "bg-[#f5f2eb]/60 dark:bg-white/5 border-[#ded8cb] dark:border-white/10 hover:border-[#e05332]"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: member.color }}
+                    />
+                    <span className="font-bold truncate">{member.name}</span>
                   </div>
-                );
-              })}
+
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold">
+                      {formatCurrency(member.totalShare || 0, currency)}
+                    </span>
+                    <span
+                      className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded ${
+                        member.paid
+                          ? "bg-[#0d9488] text-white"
+                          : "bg-[#756f68]/20 text-[#756f68]"
+                      }`}
+                    >
+                      {member.paid ? "PAID" : "DUE"}
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 
-          {/* Authentic Stylized Barcode Graphic */}
+          {/* Stylized Deterministic Barcode Graphic */}
           <div className="pt-2 text-center border-t border-dashed border-[#dcd4c5] dark:border-white/10">
             <div className="flex items-center justify-center gap-1 h-8 opacity-75">
-              {[2,4,1,3,2,5,1,4,2,3,1,5,3,2,4,1,3,2,4,1,5,2,3,1,4,2,3,1,5,2].map((w, i) => (
+              {BARCODE_WEIGHTS.map((w, i) => (
                 <div
                   key={i}
                   style={{ width: `${w * 1.5}px` }}
-                  className="h-full bg-[#1f1d1a] dark:bg-[#f5f2eb]"
+                  className="h-full bg-[#1c1917] dark:bg-[#f5f2eb]"
                 />
               ))}
             </div>
             <div className="text-[9px] font-mono tracking-widest text-[#756f68] mt-1 uppercase">
-              * QS-{Date.now().toString().slice(-6)} *
+              * {voucherSerial} *
             </div>
           </div>
         </div>
@@ -266,11 +254,10 @@ export default function ReceiptCard({
 
       {/* Tactile Action Buttons Deck */}
       <div className="bg-[#ffffff] dark:bg-[#15171c] rounded-xl border-2 border-[#1c1917] dark:border-[#2e323b] p-3 shadow-hard space-y-2 no-print">
-        {/* Primary Action Row */}
         <div className="grid grid-cols-2 gap-2">
           <button
             onClick={onCopy}
-            className="py-2.5 px-3 rounded-lg bg-[#e05332] hover:bg-[#c84324] text-white text-xs font-mono font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-hard-sm active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
+            className="py-2.5 px-3 rounded-lg bg-[#e05332] hover:bg-[#c84324] text-white text-xs font-mono font-bold border-2 border-[#1c1917] dark:border-[#2e323b] flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-hard-sm active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
           >
             <Copy className="w-3.5 h-3.5" />
             Copy Receipt
@@ -284,8 +271,15 @@ export default function ReceiptCard({
           </button>
         </div>
 
-        {/* Secondary Action Row: PNG, CSV, Print */}
-        <div className="grid grid-cols-3 gap-1.5 pt-1">
+        <div className="grid grid-cols-4 gap-1.5 pt-1">
+          <button
+            onClick={onSave}
+            className="py-2 px-1 rounded-md bg-[#f5f2eb] hover:bg-[#ede7dc] dark:bg-[#1e2129] dark:hover:bg-white/10 text-[11px] font-mono font-bold text-[#1c1917] dark:text-[#f5f2eb] border-2 border-[#1c1917] dark:border-[#2e323b] transition-all cursor-pointer flex items-center justify-center gap-1 shadow-hard-sm active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
+            title="Save to local archive (Shortcut: S)"
+          >
+            <BookmarkPlus className="w-3 h-3 text-[#d97706]" />
+            Save
+          </button>
           <button
             onClick={handleDownloadImage}
             disabled={isExportingImage}
@@ -293,7 +287,7 @@ export default function ReceiptCard({
             title="Download PNG image card"
           >
             <Download className="w-3 h-3 text-[#e05332]" />
-            PNG Image
+            PNG
           </button>
           <button
             onClick={onExportCSV}
@@ -301,7 +295,7 @@ export default function ReceiptCard({
             title="Export CSV spreadsheet"
           >
             <FileSpreadsheet className="w-3 h-3 text-[#0d9488]" />
-            CSV Sheet
+            CSV
           </button>
           <button
             onClick={onPrint}
@@ -309,11 +303,10 @@ export default function ReceiptCard({
             title="Print or save as PDF"
           >
             <Printer className="w-3 h-3 text-[#756f68]" />
-            Print PDF
+            PDF
           </button>
         </div>
 
-        {/* Quick Settle & UPI Trigger */}
         <div className="pt-1 flex gap-2">
           <button
             onClick={onOpenSettlement}
@@ -327,6 +320,7 @@ export default function ReceiptCard({
               onClick={onOpenQR}
               className="py-2 px-3 rounded-md bg-[#f5f2eb] hover:bg-[#ede7dc] dark:bg-[#1e2129] dark:hover:bg-white/10 text-xs font-mono font-bold border-2 border-[#1c1917] dark:border-[#2e323b] shadow-hard-sm active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer flex items-center justify-center gap-1"
               title="UPI Payment QR"
+              aria-label="Open UPI Payment QR"
             >
               <QrCode className="w-3.5 h-3.5 text-[#e05332]" />
             </button>

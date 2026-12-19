@@ -98,10 +98,11 @@ export default function Navbar({
                 setCurrency(e.target.value);
                 playTick();
               }}
-              className="appearance-none text-xs font-mono font-bold px-2.5 py-1.5 rounded-lg bg-[#ffffff] dark:bg-[#181a20] text-[#1f1d1a] dark:text-[#f5f2eb] border border-[#e3ded4] dark:border-white/10 cursor-pointer pr-6 focus:outline-none shadow-xs"
+              aria-label="Select Currency"
+              className="appearance-none text-xs font-mono font-bold px-2.5 py-1.5 rounded-lg bg-[#ffffff] dark:bg-[#15171c] text-[#1c1917] dark:text-[#f5f2eb] border-2 border-[#1c1917] dark:border-[#2e323b] cursor-pointer pr-6 focus:outline-none shadow-hard-sm"
             >
               {Object.values(CURRENCIES).map((c) => (
-                <option key={c.code} value={c.code} className="dark:bg-[#181a20] text-slate-900 dark:text-slate-100 font-mono">
+                <option key={c.code} value={c.code} className="dark:bg-[#15171c] text-[#1c1917] dark:text-[#f5f2eb] font-mono">
                   {c.code} ({c.symbol})
                 </option>
               ))}
@@ -115,7 +116,7 @@ export default function Navbar({
               playTick();
               onShareLink();
             }}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#e05332] hover:bg-[#c84324] text-white text-xs font-mono font-bold transition-colors cursor-pointer shadow-xs active:scale-95"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#e05332] hover:bg-[#c84324] text-white text-xs font-mono font-bold border-2 border-[#1c1917] dark:border-[#2e323b] transition-all cursor-pointer shadow-hard-sm active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
             title="Copy shareable link"
           >
             <Share2 className="w-3.5 h-3.5" />
@@ -125,8 +126,9 @@ export default function Navbar({
           {/* Sound Toggle */}
           <button
             onClick={toggleSound}
-            className="p-2 rounded-lg bg-[#ffffff] hover:bg-[#e9e4d8] dark:bg-[#181a20] dark:hover:bg-white/10 text-[#645f57] dark:text-[#a39cae] border border-[#e3ded4] dark:border-white/10 transition-colors cursor-pointer shadow-xs"
+            className="p-2 rounded-lg bg-[#ffffff] hover:bg-[#ede7dc] dark:bg-[#15171c] dark:hover:bg-white/10 text-[#645f57] dark:text-[#a39cae] border-2 border-[#1c1917] dark:border-[#2e323b] transition-colors cursor-pointer shadow-hard-sm"
             title={soundEnabled ? "Mute audio" : "Enable audio"}
+            aria-label={soundEnabled ? "Mute audio" : "Enable audio"}
           >
             {soundEnabled ? <Volume2 className="w-4 h-4 text-[#e05332]" /> : <VolumeX className="w-4 h-4 text-[#a39cae]" />}
           </button>
@@ -134,8 +136,9 @@ export default function Navbar({
           {/* Theme Switcher */}
           <button
             onClick={toggleTheme}
-            className="p-2 rounded-lg bg-[#ffffff] hover:bg-[#e9e4d8] dark:bg-[#181a20] dark:hover:bg-white/10 text-[#645f57] dark:text-[#a39cae] border border-[#e3ded4] dark:border-white/10 transition-colors cursor-pointer shadow-xs"
+            className="p-2 rounded-lg bg-[#ffffff] hover:bg-[#ede7dc] dark:bg-[#15171c] dark:hover:bg-white/10 text-[#645f57] dark:text-[#a39cae] border-2 border-[#1c1917] dark:border-[#2e323b] transition-colors cursor-pointer shadow-hard-sm"
             title={theme === "dark" ? "Switch to warm light mode" : "Switch to obsidian dark mode"}
+            aria-label="Toggle color theme"
           >
             {theme === "dark" ? <Sun className="w-4 h-4 text-[#fbbf24]" /> : <Moon className="w-4 h-4 text-[#e05332]" />}
           </button>
@@ -146,8 +149,9 @@ export default function Navbar({
               playTick();
               onOpenHelp();
             }}
-            className="p-2 rounded-lg bg-[#ffffff] hover:bg-[#e9e4d8] dark:bg-[#181a20] dark:hover:bg-white/10 text-[#645f57] dark:text-[#a39cae] border border-[#e3ded4] dark:border-white/10 transition-colors cursor-pointer shadow-xs"
+            className="p-2 rounded-lg bg-[#ffffff] hover:bg-[#ede7dc] dark:bg-[#15171c] dark:hover:bg-white/10 text-[#645f57] dark:text-[#a39cae] border-2 border-[#1c1917] dark:border-[#2e323b] transition-colors cursor-pointer shadow-hard-sm"
             title="Shortcuts & Docs"
+            aria-label="Open help and keyboard shortcuts"
           >
             <HelpCircle className="w-4 h-4" />
           </button>
@@ -155,7 +159,8 @@ export default function Navbar({
           {/* Mobile Menu Hamburger */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 rounded-lg bg-[#ffffff] dark:bg-[#181a20] text-[#645f57] dark:text-slate-300 border border-[#e3ded4] dark:border-white/10 cursor-pointer"
+            aria-label="Toggle mobile navigation"
+            className="md:hidden p-2 rounded-lg bg-[#ffffff] dark:bg-[#15171c] text-[#1c1917] dark:text-[#f5f2eb] border-2 border-[#1c1917] dark:border-[#2e323b] cursor-pointer shadow-hard-sm"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>

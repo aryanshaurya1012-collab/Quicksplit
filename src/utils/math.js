@@ -1,13 +1,110 @@
 /**
+ * Financial math engines for Equal and Itemized bill splitting.
+ * Enforces exact cent reconciliation via largest-remainder allocation.
+ */
+
+const CENTS_PER_UNIT = 100;
+const FLOOR_EPSILON = 1e-9;
+
+/**
  * Round a floating point currency number to 2 decimal places safely.
  */
 export function roundCurrency(val) {
   if (!Number.isFinite(val)) return 0;
-  return Math.round((val + Number.EPSILON) * 100) / 100;
+  return Math.round((val + Number.EPSILON) * CENTS_PER_UNIT) / CENTS_PER_UNIT;
 }
 
 /**
- * Mathematical engine for Equal Bill Splitting with Discounts and Taxes.
+ * Compute discount amount from a subtotal cleanly supporting percent or flat/amount vouchers.
+ */
+export function computeDiscountAmount(subtotal, discountVal = 0, discountType = "percent") {
+  const validSubtotal = Number.isFinite(subtotal) && subtotal > 0 ? roundCurrency(subtotal) : 0;
+  const rawDiscount = Number(discountVal);
+  if (!Number.isFinite(rawDiscount) || rawDiscount <= 0 || validSubtotal <= 0) {
+    return 0;
+  }
+
+  if (discountType === "percent") {
+    return roundCurrency(validSubtotal * (Math.min(100, rawDiscount) / 100));
+  }
+  return roundCurrency(Math.min(validSubtotal, rawDiscount));
+}
+
+/**
+ * Distribute integer cents across participants using Hamilton largest-remainder reconciliation
+ * so the sum of returned currency amounts matches `targetTotal` to the exact cent.
+ */
+export function reconcileAmountsByLargestRemainder(exactAmounts, targetTotal) {
+  if (!Array.isArray(exactAmounts) || exactAmounts.length === 0) {
+    return [];
+  }
+
+  const targetCents = Math.max(0, Math.round((roundCurrency(targetTotal) + Number.EPSILON) * CENTS_PER_UNIT));
+  if (targetCents === 0) {
+    return exactAmounts.map(() => 0);
+  }
+
+  const exactCentsList = exactAmounts.map((val) =>
+    Number.isFinite(val) && val > 0 ? val * CENTS_PER_UNIT : 0
+  );
+  const exactTotalCents = exactCentsList.reduce((acc, c) => acc + c, 0);
+
+  if (exactTotalCents <= 0) {
+    return exactAmounts.map(() => 0);
+  }
+
+  const scale = targetCents / exactTotalCents;
+  const entries = exactCentsList.map((rawCents, index) => {
+    const scaled = rawCents * scale;
+    const floored = Math.floor(scaled + FLOOR_EPSILON);
+    return {
+      index,
+      floored,
+      remainder: scaled - floored
+    };
+  });
+
+  const allocations = entries.map((e) => e.floored);
+  let diffCents = targetCents - allocations.reduce((acc, c) => acc + c, 0);
+
+  if (diffCents > 0) {
+    const rankedForIncrement = [...entries].sort(
+      (a, b) => b.remainder - a.remainder || a.index - b.index
+    );
+    for (let i = 0; i < diffCents; i++) {
+      const target = rankedForIncrement[i % rankedForIncrement.length];
+      allocations[target.index] += 1;
+    }
+  } else if (diffCents < 0) {
+    const rankedForDecrement = [...entries].sort(
+      (a, b) => a.remainder - b.remainder || b.index - a.index
+    );
+    let remainingToRemove = Math.abs(diffCents);
+    for (let i = 0; i < rankedForDecrement.length && remainingToRemove > 0; i++) {
+      const idx = rankedForDecrement[i].index;
+      if (allocations[idx] > 0) {
+        allocations[idx] -= 1;
+        remainingToRemove -= 1;
+      }
+    }
+  }
+
+  return allocations.map((cents) => cents / CENTS_PER_UNIT);
+}
+
+/**
+ * Resolve valid consumer friend IDs for an itemized line item.
+ */
+function resolveItemConsumers(item, validFriendIdSet, allFriendIds) {
+  if (!Array.isArray(item.sharedBy) || item.sharedBy.length === 0) {
+    return allFriendIds;
+  }
+  const matched = item.sharedBy.filter((id) => validFriendIdSet.has(id));
+  return matched.length > 0 ? matched : allFriendIds;
+}
+
+/**
+ * Mathematical engine for Equal Bill Splitting with Discounts, Taxes, and Round-Up.
  */
 export function calculateSplit(
   bill,
@@ -23,40 +120,46 @@ export function calculateSplit(
   const validTax = Number.isFinite(taxPercent) && taxPercent >= 0 ? taxPercent : 0;
   const validPeople = Number.isInteger(peopleCount) && peopleCount >= 1 ? peopleCount : 1;
 
-  // Discount computation
-  let discountAmount = 0;
-  if (discountVal > 0) {
-    if (discountType === "percent") {
-      discountAmount = roundCurrency(validBill * (Math.min(100, discountVal) / 100));
-    } else {
-      discountAmount = roundCurrency(Math.min(validBill, discountVal));
-    }
-  }
-
+  const discountAmount = computeDiscountAmount(validBill, discountVal, discountType);
   const discountedSubtotal = Math.max(0, roundCurrency(validBill - discountAmount));
 
-  // Tax & Tip on discounted subtotal
   const taxAmount = roundCurrency(discountedSubtotal * (validTax / 100));
   const rawTipAmount = roundCurrency(discountedSubtotal * (validTip / 100));
-
-  const total = roundCurrency(discountedSubtotal + taxAmount + rawTipAmount);
-  const rawPerPerson = total / validPeople;
+  const rawTotal = roundCurrency(discountedSubtotal + taxAmount + rawTipAmount);
+  const rawPerPerson = rawTotal / validPeople;
 
   let perPerson = rawPerPerson;
   let roundingDifference = 0;
   let isRounded = false;
 
-  if (roundUp && total > 0) {
+  if (roundUp && rawTotal > 0) {
     const roundedPerPerson = Math.ceil(rawPerPerson);
     if (roundedPerPerson > rawPerPerson) {
-      roundingDifference = roundCurrency((roundedPerPerson * validPeople) - total);
+      roundingDifference = roundCurrency((roundedPerPerson * validPeople) - rawTotal);
       perPerson = roundedPerPerson;
       isRounded = true;
     }
   }
 
-  const adjustedTotal = roundCurrency(perPerson * validPeople);
+  const adjustedTotal = isRounded ? roundCurrency(perPerson * validPeople) : rawTotal;
   const adjustedTip = roundCurrency(rawTipAmount + roundingDifference);
+
+  const shares = isRounded
+    ? Array.from({ length: validPeople }, () => roundCurrency(perPerson))
+    : reconcileAmountsByLargestRemainder(
+        Array.from({ length: validPeople }, () => rawPerPerson),
+        rawTotal
+      );
+
+  const discountedShares = reconcileAmountsByLargestRemainder(
+    Array.from({ length: validPeople }, () => discountedSubtotal / validPeople),
+    discountedSubtotal
+  );
+
+  const tipShares = reconcileAmountsByLargestRemainder(
+    Array.from({ length: validPeople }, () => adjustedTip / validPeople),
+    adjustedTip
+  );
 
   return {
     bill: validBill,
@@ -70,17 +173,20 @@ export function calculateSplit(
     tipAmount: adjustedTip,
     rawTipAmount,
     total: adjustedTotal,
-    rawTotal: total,
+    rawTotal,
     people: validPeople,
     perPerson: roundCurrency(perPerson),
     rawPerPerson: roundCurrency(rawPerPerson),
+    shares,
+    discountedShares,
+    tipShares,
     roundingDifference: roundCurrency(roundingDifference),
     isRounded
   };
 }
 
 /**
- * Mathematical engine for Itemized Order Splitting with Discounts and Taxes.
+ * Mathematical engine for Itemized Order Splitting with Discounts, Taxes, and Largest-Remainder Reconciliation.
  */
 export function calculateItemizedSplit(
   items,
@@ -91,79 +197,80 @@ export function calculateItemizedSplit(
   discountVal = 0,
   discountType = "percent"
 ) {
+  const safeFriends = Array.isArray(friends) ? friends : [];
+  const safeItems = Array.isArray(items) ? items : [];
   const validTip = Number.isFinite(tipPercent) && tipPercent >= 0 ? tipPercent : 0;
   const validTax = Number.isFinite(taxPercent) && taxPercent >= 0 ? taxPercent : 0;
-  const friendTotals = {};
 
-  friends.forEach((f) => {
-    friendTotals[f.id] = 0;
+  const friendIds = safeFriends.map((f) => f.id);
+  const friendIdSet = new Set(friendIds);
+  const exactFriendSubtotals = {};
+  friendIds.forEach((id) => {
+    exactFriendSubtotals[id] = 0;
   });
 
-  let subtotal = 0;
+  let exactSubtotal = 0;
+  safeItems.forEach((item) => {
+    const price = Number(item.price);
+    if (!Number.isFinite(price) || price <= 0) return;
 
-  items.forEach((item) => {
-    const price = Number(item.price) || 0;
-    subtotal += price;
-    const consumers = item.sharedBy && item.sharedBy.length > 0 ? item.sharedBy : friends.map((f) => f.id);
-    const perItemShare = consumers.length > 0 ? price / consumers.length : 0;
+    exactSubtotal += price;
+    const consumers = resolveItemConsumers(item, friendIdSet, friendIds);
+    const perConsumer = consumers.length > 0 ? price / consumers.length : 0;
 
-    consumers.forEach((fId) => {
-      if (friendTotals[fId] !== undefined) {
-        friendTotals[fId] += perItemShare;
-      }
+    consumers.forEach((id) => {
+      exactFriendSubtotals[id] += perConsumer;
     });
   });
 
-  subtotal = roundCurrency(subtotal);
-
-  // Discount computation
-  let discountAmount = 0;
-  if (discountVal > 0) {
-    if (discountType === "percent") {
-      discountAmount = roundCurrency(subtotal * (Math.min(100, discountVal) / 100));
-    } else {
-      discountAmount = roundCurrency(Math.min(subtotal, discountVal));
-    }
-  }
-
+  const subtotal = roundCurrency(exactSubtotal);
+  const discountAmount = computeDiscountAmount(subtotal, discountVal, discountType);
   const discountedSubtotal = Math.max(0, roundCurrency(subtotal - discountAmount));
-  const discountRatio = subtotal > 0 ? discountedSubtotal / subtotal : 1;
+  const taxAmount = roundCurrency(discountedSubtotal * (validTax / 100));
+  const rawTipAmount = roundCurrency(discountedSubtotal * (validTip / 100));
+  const rawTotal = roundCurrency(discountedSubtotal + taxAmount + rawTipAmount);
 
-  // Tax & Tip rate multipliers
-  const taxMultiplier = validTax / 100;
-  const tipMultiplier = validTip / 100;
-  const netRateMultiplier = 1 + taxMultiplier + tipMultiplier;
+  const exactProportions = safeFriends.map((f) => exactFriendSubtotals[f.id] || 0);
+  const reconciledDiscounted = reconcileAmountsByLargestRemainder(exactProportions, discountedSubtotal);
+  const reconciledTaxes = reconcileAmountsByLargestRemainder(exactProportions, taxAmount);
+  const reconciledTips = reconcileAmountsByLargestRemainder(exactProportions, rawTipAmount);
+  const reconciledTotals = reconcileAmountsByLargestRemainder(exactProportions, rawTotal);
 
   let totalRoundingBonus = 0;
-  const breakdown = friends.map((f) => {
-    const baseAmount = roundCurrency(friendTotals[f.id] || 0);
-    // Apply discount proportionally, then tax & tip
-    const friendDiscountedBase = roundCurrency(baseAmount * discountRatio);
-    const rawShare = roundCurrency(friendDiscountedBase * netRateMultiplier);
-    let finalShare = rawShare;
+  const breakdown = safeFriends.map((f, index) => {
+    const baseAmount = roundCurrency(exactFriendSubtotals[f.id] || 0);
+    const discountedShare = reconciledDiscounted[index] || 0;
+    const taxShare = reconciledTaxes[index] || 0;
+    const rawShare = reconciledTotals[index] || 0;
+
+    let totalShare = rawShare;
     let roundedExtra = 0;
 
     if (roundUp && rawShare > 0) {
-      finalShare = Math.ceil(rawShare);
-      roundedExtra = roundCurrency(finalShare - rawShare);
+      totalShare = Math.ceil(rawShare);
+      roundedExtra = roundCurrency(totalShare - rawShare);
       totalRoundingBonus += roundedExtra;
     }
+
+    const tipShare = roundCurrency((reconciledTips[index] || 0) + roundedExtra);
 
     return {
       id: f.id,
       name: f.name,
       color: f.color,
-      paid: f.paid,
+      paid: Boolean(f.paid),
+      paidAmount: Number(f.paidAmount) || 0,
       baseAmount,
-      totalShare: roundCurrency(finalShare),
+      discountedShare,
+      taxShare,
+      tipShare,
       rawShare,
+      totalShare: roundCurrency(totalShare),
       isRounded: roundUp && roundedExtra > 0
     };
   });
 
   const totalCalculated = roundCurrency(breakdown.reduce((acc, f) => acc + f.totalShare, 0));
-  const taxAmount = roundCurrency(discountedSubtotal * taxMultiplier);
-  const rawTipAmount = roundCurrency(discountedSubtotal * tipMultiplier);
   const tipAmount = roundCurrency(rawTipAmount + totalRoundingBonus);
 
   return {
@@ -178,7 +285,7 @@ export function calculateItemizedSplit(
     tipAmount,
     rawTipAmount,
     total: totalCalculated,
-    rawTotal: roundCurrency(discountedSubtotal + taxAmount + rawTipAmount),
+    rawTotal,
     roundingDifference: roundCurrency(totalRoundingBonus),
     isRounded: roundUp && totalRoundingBonus > 0,
     breakdown

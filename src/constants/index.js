@@ -28,10 +28,10 @@ export const QUICK_ADD_AMOUNTS = {
 
 // Craft Studio Palette: Terracotta, Forest Teal, Warm Ochre, Cobalt Ink
 export const DEFAULT_FRIENDS = [
-  { id: "p1", name: "You", color: "#e05332", paid: true },
-  { id: "p2", name: "Aryan", color: "#0d9488", paid: false },
-  { id: "p3", name: "Rakesh", color: "#d97706", paid: false },
-  { id: "p4", name: "Priya", color: "#2563eb", paid: false }
+  { id: "p1", name: "You", color: "#e05332", paid: true, paidAmount: 0 },
+  { id: "p2", name: "Aryan", color: "#0d9488", paid: false, paidAmount: 0 },
+  { id: "p3", name: "Rakesh", color: "#d97706", paid: false, paidAmount: 0 },
+  { id: "p4", name: "Priya", color: "#2563eb", paid: false, paidAmount: 0 }
 ];
 
 export const AVATAR_COLORS = [

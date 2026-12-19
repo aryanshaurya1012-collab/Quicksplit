@@ -2,8 +2,59 @@ import { roundCurrency } from "./math.js";
 import { formatCurrency } from "./currency.js";
 
 /**
+ * Combine split calculation outputs with the single source of truth payer state
+ * (`payerMode`, `singlePayerId`, `friends[].paidAmount`) to compute each member's
+ * fair share, upfront contribution, and net settlement balance.
+ */
+export function buildPartyWithBalances({
+  friends = [],
+  splitMode = "equal",
+  activeSplit = {},
+  itemizedSplit = {},
+  payerMode = "single",
+  singlePayerId
+}) {
+  const safeFriends = Array.isArray(friends) ? friends : [];
+  const isItemized = splitMode === "itemized";
+  const totalCheck = isItemized
+    ? Number(itemizedSplit.total) || 0
+    : Number(activeSplit.total) || 0;
+
+  const validSinglePayerId =
+    singlePayerId && safeFriends.some((f) => f.id === singlePayerId)
+      ? singlePayerId
+      : safeFriends[0]?.id;
+
+  return safeFriends.map((friend, index) => {
+    let fairShare = 0;
+    if (isItemized) {
+      const itemFriend = (itemizedSplit.breakdown || []).find((b) => b.id === friend.id);
+      fairShare = itemFriend ? Number(itemFriend.totalShare) || 0 : 0;
+    } else if (Array.isArray(activeSplit.shares) && typeof activeSplit.shares[index] === "number") {
+      fairShare = activeSplit.shares[index];
+    } else {
+      fairShare = Number(activeSplit.perPerson) || 0;
+    }
+
+    const paidAmount =
+      payerMode === "single"
+        ? friend.id === validSinglePayerId
+          ? totalCheck
+          : 0
+        : Number(friend.paidAmount) || 0;
+
+    return {
+      ...friend,
+      totalShare: fairShare,
+      paidAmount,
+      netBalance: roundCurrency(paidAmount - fairShare)
+    };
+  });
+}
+
+/**
  * Computes optimal debt settlement ("Who owes whom") among friends.
- * Given each person's actual share and how much they paid upfront.
+ * Uses a greedy creditor-debtor matcher to minimize total direct transfers.
  *
  * @param {Array} friends - Array of { id, name, paidAmount, totalShare }
  * @param {string} currencyCode
@@ -14,43 +65,31 @@ export function calculateSettlements(friends, currencyCode = "INR") {
     return [];
   }
 
-  // Calculate net balances: paidUpfront - fairShare
-  // Positive = creditor (is owed money), Negative = debtor (owes money)
-  const balances = friends.map((f) => {
-    const paid = Number(f.paidAmount) || 0;
-    const share = Number(f.totalShare) || 0;
-    const net = roundCurrency(paid - share);
-    return {
-      id: f.id,
-      name: f.name,
-      net
-    };
-  });
-
   const creditors = [];
   const debtors = [];
 
-  balances.forEach((b) => {
-    if (b.net > 0.01) {
-      creditors.push({ ...b });
-    } else if (b.net < -0.01) {
-      debtors.push({ ...b, net: Math.abs(b.net) });
+  friends.forEach((f) => {
+    const paid = Number(f.paidAmount) || 0;
+    const share = Number(f.totalShare) || 0;
+    const net = roundCurrency(paid - share);
+
+    if (net > 0.01) {
+      creditors.push({ id: f.id, name: f.name, net });
+    } else if (net < -0.01) {
+      debtors.push({ id: f.id, name: f.name, net: Math.abs(net) });
     }
   });
 
-  // Sort descending by amount to minimize total number of transactions
   creditors.sort((a, b) => b.net - a.net);
   debtors.sort((a, b) => b.net - a.net);
 
   const transactions = [];
-
   let cIdx = 0;
   let dIdx = 0;
 
   while (cIdx < creditors.length && dIdx < debtors.length) {
     const creditor = creditors[cIdx];
     const debtor = debtors[dIdx];
-
     const amount = roundCurrency(Math.min(creditor.net, debtor.net));
 
     if (amount > 0.01) {

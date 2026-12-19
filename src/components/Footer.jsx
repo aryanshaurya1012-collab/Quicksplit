@@ -8,14 +8,15 @@ export default function Footer({ onSelectTab, onOpenHelp, playTick }) {
         
         {/* Keyboard Shortcuts Helper Pill */}
         <div className="flex justify-center mb-6">
-          <div className="inline-flex items-center flex-wrap justify-center gap-2 sm:gap-4 px-4 py-2 rounded-full bg-[#f5f2eb] dark:bg-white/5 border border-[#e3ded4] dark:border-white/5 text-[11px] font-bold text-[#645f57] dark:text-[#a39cae] shadow-xs">
+          <div className="inline-flex items-center flex-wrap justify-center gap-2 sm:gap-4 px-4 py-2 rounded-full bg-[#f5f2eb] dark:bg-[#15171c] border-2 border-[#1c1917] dark:border-[#2e323b] text-[11px] font-bold text-[#645f57] dark:text-[#a39cae] shadow-hard-sm">
             <span className="text-[#e05332] uppercase tracking-wider text-[10px]">Shortcuts:</span>
-            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#181a20] border border-[#e3ded4] dark:border-white/10 text-[#1f1d1a] dark:text-[#f5f2eb]">1-4</kbd> Views</span>
-            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#181a20] border border-[#e3ded4] dark:border-white/10 text-[#1f1d1a] dark:text-[#f5f2eb]">C</kbd> Copy</span>
-            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#181a20] border border-[#e3ded4] dark:border-white/10 text-[#1f1d1a] dark:text-[#f5f2eb]">S</kbd> Save</span>
-            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#181a20] border border-[#e3ded4] dark:border-white/10 text-[#1f1d1a] dark:text-[#f5f2eb]">T</kbd> Theme</span>
-            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#181a20] border border-[#e3ded4] dark:border-white/10 text-[#1f1d1a] dark:text-[#f5f2eb]">M</kbd> Mode</span>
-            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#181a20] border border-[#e3ded4] dark:border-white/10 text-[#1f1d1a] dark:text-[#f5f2eb]">R</kbd> Reset</span>
+            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e2129] border border-[#ded8cb] dark:border-[#2e323b] text-[#1c1917] dark:text-[#f5f2eb]">1-4</kbd> Views</span>
+            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e2129] border border-[#ded8cb] dark:border-[#2e323b] text-[#1c1917] dark:text-[#f5f2eb]">C</kbd> Copy</span>
+            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e2129] border border-[#ded8cb] dark:border-[#2e323b] text-[#1c1917] dark:text-[#f5f2eb]">S</kbd> Save</span>
+            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e2129] border border-[#ded8cb] dark:border-[#2e323b] text-[#1c1917] dark:text-[#f5f2eb]">T</kbd> Theme</span>
+            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e2129] border border-[#ded8cb] dark:border-[#2e323b] text-[#1c1917] dark:text-[#f5f2eb]">M</kbd> Mode</span>
+            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e2129] border border-[#ded8cb] dark:border-[#2e323b] text-[#1c1917] dark:text-[#f5f2eb]">R</kbd> Reset</span>
+            <span><kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e2129] border border-[#ded8cb] dark:border-[#2e323b] text-[#1c1917] dark:text-[#f5f2eb]">?</kbd> Help</span>
           </div>
         </div>
 
