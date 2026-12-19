@@ -62,15 +62,15 @@ export default function Navbar({
             <div className="w-8 h-8 rounded-md bg-[#e05332] border-2 border-[#1c1917] dark:border-[#2e323b] flex items-center justify-center text-white shadow-hard-sm">
               <Divide className="w-5 h-5 stroke-[2.5]" />
             </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-black text-xl tracking-tight font-heading text-[#1c1917] dark:text-[#f5f2eb]">
+            <div className="flex items-center gap-2">
+              <span className="font-black text-xl leading-none tracking-tight font-heading text-[#1c1917] dark:text-[#f5f2eb]">
                 QuickSplit
               </span>
-              <span className="text-[9px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#e05332]/10 dark:bg-[#e05332]/20 text-[#e05332] border border-[#e05332]/40">
+              <span className="inline-flex items-center leading-none text-[9px] font-mono font-bold uppercase tracking-wider px-1.5 py-1 rounded bg-[#e05332]/10 dark:bg-[#e05332]/20 text-[#e05332] border border-[#e05332]/40">
                 PRO
               </span>
               {isOffline && (
-                <span className="hidden md:inline-flex items-center gap-1 text-[9px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#d97706]/15 text-[#d97706] border border-[#d97706]/40">
+                <span className="hidden md:inline-flex items-center gap-1 leading-none text-[9px] font-mono font-bold uppercase tracking-wider px-1.5 py-1 rounded bg-[#d97706]/15 text-[#d97706] border border-[#d97706]/40">
                   <WifiOff className="w-2.5 h-2.5" />
                   OFFLINE
                 </span>
